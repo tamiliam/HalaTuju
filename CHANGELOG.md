@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Batch 63 (2026-12-17, branch td/batch-63, not live)
+
+- refactor: TD-1077 (batch 63) verdict_engine.py split by route, a pure move. `_str_precedence_verdict` and `_stronger_income_fact` moved byte for byte into `verdict_income_str.py` (the STR route); `verdict_engine` keeps a thin seam under each name, so every reader and every test patch still reaches them. verdict_engine.py 550 to 450 lines; verdict_income_str.py 314 to 444. No answer changes: the verdict engine digest takes one also_ok entry under 2026-12-16.4 (no version bump); the same 105-file test set gives the same counts before and after.
+
 ### fix: an old case's held pension counts as income (2026-12-16, branch fix/td-1174-pension-income, not live; api)
 
 - TD-1174 part (a), owner ruling "pc1" (16 Dec 2026): on an old case, the pension paper (payslip slot) of a retired or unable parent the stored ticks leave out now joins the after-submit household sum, read exactly as a payslip (over the line = Rule not met; unreadable = red; being read = pending), through the new `family_earners.pension_sum_roles`. No card, IC or Relationship ask of its own. New cases, unsubmitted, frozen and decided cases, and `derivation_off` unchanged; off the salary route a blank-tagged slip is never counted twice. Verdict engine 2026-12-16.3 to 2026-12-16.4 (main's 2026-12-16.3 is part 2.5's EPF average fit; TD-1174 took its own number at the merge).

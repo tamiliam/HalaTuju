@@ -2,8 +2,8 @@
 
 ⚠ WHY THIS IS A MODULE (audit sprint A3.4, 2026-11-10). ``_verdict_income`` was a 210-line
 straight run on the long-function ledger, in a file on the oversize ledger. Its head — the bills,
-STR PRECEDENCE, the salary route, the undeclared wizard and the absent-STR fall-through — stays in
-``verdict_engine``; everything after it, the declared STR route, lives here as four named steps:
+STR PRECEDENCE (its body here since TD-1077), the salary route, the undeclared wizard and the
+absent-STR fall-through — stays in ``verdict_engine``; everything after it, the declared STR route, lives here as four named steps:
 the earner's IC, the relationship, the STR document's reading, and placing the verdict.
 
 ⚠ THE SPLIT WAS A PURE MOVE. Every line below is the line that was in ``_verdict_income``, in the
@@ -14,6 +14,12 @@ The ONE consolidation is the STR currency tuples, which now name the shared inco
 constants instead of re-typing their members (TD-262; the members are pinned by
 ``test_income_str_consistency.test_a34_str_state_tuples``).
 
+⚠ TD-1077 (2026-12-17, batch 63) moved two more whole functions here, byte for byte and under
+the same names, at the end of this file: STR PRECEDENCE (``_str_precedence_verdict``) and the
+stronger-proof comparison (``_stronger_income_fact``). ``verdict_engine`` keeps a lazy seam under
+each name, so ``_verdict_income`` and every test that patches ``verdict_engine.<name>`` still
+reach them through ``verdict_engine``; ``_INCOME_BAND_ORDER`` and ``_utility_context`` stay there.
+
 Every collaborator that a test patches at its source (``income_engine.*``,
 ``verdict_income_salary.*``) is still imported INSIDE the function that calls it, exactly as it
 was, so each patch reaches the moved code. ``verdict_engine`` imports this module lazily, so the
@@ -21,9 +27,12 @@ edge is one-way at import time (the ``verdict_income_salary`` pattern).
 """
 from __future__ import annotations
 
+import copy
+
 from . import verdict_engine as _ve
 from .read_errors import ic_render_busy, ic_second_opinion_deferred
-from .verdict_engine import _fact, _income_open_item, _item, _usable_relationship_fields
+from .verdict_engine import (_INCOME_BAND_ORDER, _fact, _income_open_item, _item,
+                             _usable_relationship_fields, _utility_context)
 
 
 def str_route_income_fact(application, earner, str_doc, student_name, present, evidence, utility):
@@ -312,3 +321,124 @@ def _place_income_verdict(application, earner, str_doc, student_name, present, u
     if eye == 'amber':
         return _fact('income', 'recommend', evidence, [_item('str_verified_bc_eye_check')])
     return _fact('income', 'recommend', evidence, [_income_open_item(application)])
+
+
+# -- STR PRECEDENCE and the stronger proof (moved whole from verdict_engine, TD-1077) ----------
+# Byte for byte, same names. `verdict_engine` keeps a lazy seam under each name, so every
+# import and every patch on `verdict_engine.<name>` still reaches these.
+
+def _str_precedence_verdict(application, utility=None):
+    """STR PRECEDENCE (owner 2026-07-07), route-agnostic. A genuine, approved, non-breached STR whose
+    recipient matches — exhaustively, name OR nric (``household_str_status``) — a parent/guardian whose
+    relationship to the student is CONFIRMED settles income B40 BEFORE the route split; the salary
+    route is explored ONLY when no such STR exists (str-proof-spec.md §8). Returns an income ``_fact``,
+    or None when there is no dispositive STR (→ the route-specific assessment runs unchanged).
+
+      - current STR + confirmed parent/guardian recipient → 'verified' (Certain).
+      - unconfirmed STR (approved, no date) + confirmed → 'review' (Probable / blue).
+      - recipient matches an on-file IC but the parent/guardian LINK isn't confirmed → None (fall
+        through): an unproven relationship isn't an established parent/guardian yet, so the route
+        logic asks for the missing tie (BC / patronymic) — the fraud guard the salary route already
+        applied via ``confirmed_members``."""
+    from .income_engine import (household_str_status, _member_ic_doc, letter_names,
+                                member_relationship_status, chain_verified_earner, chain_link_status,
+                                student_name_for_link, link_numbers, marker_out_of_place)
+    grade, member = household_str_status(application)
+    if not grade or not member:
+        return None
+    # The IC-aware name: a typed profile name without the A/P connector must not lose the
+    # patronymic father link when the student's own verified IC carries it (#88).
+    student_name = student_name_for_link(application)
+    ic_doc = _member_ic_doc(application, member)
+    ic_name = (getattr(ic_doc, 'vision_name', '') or '').strip() if ic_doc else ''
+    # Confirm the matched recipient really is the student's parent/guardian: father → patronymic,
+    # mother → birth certificate, guardian → letter, or the BC↔proof IC-number chain (#9).
+    # A WRONG-TYPE relationship doc is unusable — its fields must not confirm anything (#27).
+    _, bcf, _ = _usable_relationship_fields(application, 'birth_certificate')
+    g_doc, _, g_unusable = _usable_relationship_fields(application, 'guardianship_letter')
+    g_name, g_ward = letter_names(None if g_unusable else g_doc)    # TD-089 + review F1
+    nums = link_numbers(application, bcf, None if g_unusable else g_doc,       # #78: name + number
+                        (getattr(ic_doc, 'vision_nric', '') or '').strip() if ic_doc else '')
+    rel = member_relationship_status(member, student_name, ic_name, bcf.get('bc_child_name', ''),
+                                     bcf.get('bc_mother_name', ''), g_name,
+                                     bcf.get('bc_father_name', ''), g_ward, nums)
+    # OCR-15 part B: a marker out of place stays 'pending'; the chain is not asked (never a new red).
+    marker_only = rel == 'pending' and marker_out_of_place(member, student_name, ic_name)
+    if (rel != 'match' and member in ('mother', 'father') and chain_verified_earner(application, member)
+            and not marker_only):
+        rel = chain_link_status(application)     # the parent row only (#78 review round 2)
+    if rel != 'match' and not marker_only:
+        return None            # recipient not yet an established parent/guardian → route logic runs
+    # TD-287 (review F5): the caller's own bills reading, deep-copied; None reads them here.
+    evidence = _utility_context(application) if utility is None else copy.deepcopy(utility)
+    if ic_name:
+        evidence.append(_item('earner_ic_present', member=member, name=ic_name))
+    if not marker_only:
+        evidence.append(_item('relationship_confirmed', member=member))
+    evidence.append(_item('str_verified'))
+    if marker_only:    # review fix 2: still settles; the STR route's own band, never green or red
+        from .verdict_income_str import marker_only_precedence_fact
+        return marker_only_precedence_fact(application, member, evidence, grade)
+    if grade == 'current':
+        return _fact('income', 'verified', evidence, [])
+    # unconfirmed (approved, no date) → Probable (blue); confirm the cycle at interview.
+    return _fact('income', 'review', evidence, [_item('str_not_current', status='unconfirmed')])
+
+
+def _stronger_income_fact(current, application, student_name, present, utility=None):
+    """TD-262 items 1 and 1b — **"the stronger proof should be given preference"** (owner
+    2026-09-19, `docs/decisions.md`). An STR-route household whose STR was stale, unreadable or in
+    somebody else's name was capped at Unsure with the payslips on file NEVER ASSESSED: the
+    `str_unsure` / `str_mismatch` branches returned before the salary route was ever reached. Only
+    a REJECTED or wrong-type STR opened that net. So assess the salary evidence too, and answer
+    with whichever of the two readings is stronger.
+
+    ⚠ ITEM 1b EXTENDS THAT TO AN INCOMPLETE CLUSTER (owner, same day). A missing earner IC or
+    birth certificate returned RED from the `gap` branch, ahead of both fall-throughs — a red
+    about the STR CLUSTER, read as though the household had shown nothing about what it earns.
+    The mother is often the STR recipient while the FATHER is the one whose payslip is on file;
+    that household answers the income question, and it now reads as having answered it.
+
+    ⚠ IT CAN ONLY EVER RAISE. The readings are compared by band and the weaker is discarded, so
+    no household comes out below the answer it had before — the salary route's own
+    `income_above_b40_line` RED, for one, is never taken over an amber STR reading.
+
+    ⚠ THE STR'S UNRESOLVED ITEMS ARE CARRIED ONTO THE RAISED FACT, deliberately. The band moves
+    and nothing else is lost: the officer still reads why the STR did not settle it, and the
+    student's `str_not_current` re-upload ask stays open (`resolution.CODE_TO_TICKET`). Under
+    item 1b that carry is load-bearing rather than tidy — the cluster's `earner_ic_missing` /
+    `birth_cert_missing` asks are the whole reason the band was red, and a raised household must
+    still be asked for the documents it owes.
+
+    ⚠ THERE MUST BE SOMETHING TO PREFER, and the test for that is the salary route's OWN
+    `income_proof_present` marker — appended iff at least one member's income is SHOWN by a
+    payslip, an EPF or an ACCEPTED declared amount. Without it the salary reading rests on an IC
+    and a patronymic and nothing about what the household earns, which is not "stronger proof":
+    a two-earner household with one unreadable IC would otherwise be lifted from Unsure to
+    Probable by a document that says nothing about money.
+
+    ⚠ AND `salary_income_satisfied` IS NOT THAT TEST, though it reads like it. It is the
+    submission gate's "one complete cluster", and a cluster is complete on ANY of the owner's
+    four ways — the fourth being a non-breached household STR. A stale, unreadable or
+    recipient-mismatched STR is not BREACHED, so that predicate is satisfied by the very STR
+    this function exists to look past, and it would open the door for a household with no
+    payslip at all. One derivation, but it answers a different question.
+
+    ⚠ AND THAT MARKER IS NOT ENOUGH ON ITS OWN (audit 2026-09-21): it counts a DECLARED amount
+    accepted off a stranger's STR. `salary_evidence_stands_without_the_str` is the second half of
+    the gate and carries the whole reasoning; it runs FIRST because it is much the cheaper.
+
+    R1/R2 are untouched: a CURRENT genuine STR is settled by STR PRECEDENCE long before this
+    runs, so payslips can still never lower it."""
+    from .verdict_income_salary import (raised_income_fact,
+                                        salary_evidence_stands_without_the_str,
+                                        verdict_income_salary)
+    if not salary_evidence_stands_without_the_str(application):
+        return current
+    salary = verdict_income_salary(application, student_name, present, any_route=True,
+                                   utility=utility)   # TD-287: the bills, read once
+    if not any(i['code'] == 'income_proof_present' for i in salary['evidence']):
+        return current
+    if _INCOME_BAND_ORDER.index(salary['status']) <= _INCOME_BAND_ORDER.index(current['status']):
+        return current
+    return raised_income_fact(salary, current)

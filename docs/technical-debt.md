@@ -716,7 +716,7 @@ Each is an open entry with a defining line in the register body (read it there).
 ### Raised since the 2026-12-14 regeneration - listed by the 2026-12-16 refresh, not tiered - 51
 - **TD-1075** - A student cannot upload a document we asked for once the interview is submitted - medium
 - **TD-1076** - An unapproved declaration's amount still counts as income - medium-high
-- **TD-1077** - verdict_engine.py keeps growing and must be split by route - medium (promoted)
+- ~~**TD-1077** - verdict_engine.py keeps growing and must be split by route - medium (promoted) - FIXED (2026-12-17, batch 63)~~
 - **TD-1078** - The open counter does not read "FIXED 2026-11-26" (a date with no bracket) as a marker - medium
 - ~~**TD-1079**~~ - Two written rules disagree on a pension statement - medium - **FIXED (2026-12-16)** (doc ruling "pc1"; engine part is TD-1174)
 - **TD-1080** - Case 95 has no readable income on file - medium
@@ -12190,6 +12190,8 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 ### [TD-1077] verdict_engine.py keeps growing and must be split by route - medium (promoted)
 
 (Was TD-NEW-verdict-engine-split.) **Raised 14 Dec 2026 (monthly audit 14, register part 2).** Code-health reading of 14 Dec: hot spot 1, `verdict_engine.py`, went 29.2 to 40 (+37%; the limit is +25%), and no earlier accept covers it. Decision: TD entry now, and promote. **Fix:** split the file by route as the first job of later sprint 3. Sprints 1 and 2 of the 14 Dec audit add no branch to it. Also promoted the same day: cross-app imports 27 to 32 (tolerance +2), under TD-414. Figures are the tool's, read at the audit.
+
+**FIXED (2026-12-17, batch 63)**, a pure move (no answer changes). The STR route's two income functions, `_str_precedence_verdict` and `_stronger_income_fact`, moved byte for byte into `verdict_income_str.py`, with `import copy`. `verdict_engine` keeps a thin seam under each name (the same lazy-import pattern as `_verdict_identity` and `_verdict_academic`), so every reader and every test patch on those names still reaches them; a top-level re-export would be a circular import. verdict_engine.py 550 to 450 lines; verdict_income_str.py 314 to 444. Digest: one also_ok entry under 2026-12-16.4, no version bump. Kept in verdict_engine on purpose: `_utility_context` and `_verdict_pathway` (test_fact_bands reads the `# SOFT` markers from this file only and needs at least 6), `_verdict_income` (tests patch `verdict_engine._utility_context` and count its calls), `_INCOME_BAND_ORDER` (imported by the moved code). Next step, if wanted: a `verdict_income.py` for `_utility_context` and `_verdict_income`, once test_fact_bands reads the SOFT markers from every verdict file.
 
 ### [TD-1078] The open counter does not read "FIXED 2026-11-26" (a date with no bracket) as a marker - medium
 
