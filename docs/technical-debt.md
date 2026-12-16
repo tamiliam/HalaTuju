@@ -858,6 +858,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1244** - A round code skips the round's own is_active check - low
 - **TD-1245** - A round code and a programme code are not checked to agree - low
 - **TD-1291** - A failed fetch of the sign-in keys reads as "no token", so a blip still closes the admin page - low
+- **TD-1340** - Switching Google user without signing out shows the first user's admin role until the second user's role check answers - low
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -13054,6 +13055,10 @@ Owner ruling the same day (`docs/decisions.md`, commit 46bb69f35): "confirm it a
 ### [TD-1291] A failed fetch of the sign-in keys reads as "no token", so a blip still closes the admin page - Low
 
 **Raised 2026-12-17, from the TD-1084 review (batch 47, round 2); not fixed.** In `halatuju_api/halatuju/middleware/supabase_auth.py` (about lines 181-185), `jwt.PyJWTError` also catches `PyJWKClientError`, so when fetching the sign-in keys (JWKS) fails the request simply goes on with no user. `admin/role/` then refuses with 401 (`SupabaseIsAuthenticated`), which the web reads as a clear "no" (`lib/adminRoleAnswer.ts`), so a key-fetch blip during a token renewal still closes the admin page even after TD-1084. **Fix idea:** answer 503 (retryable) when the keys cannot be fetched, keep 401 for a token that is really invalid, and add a test for each; the web already reads 503 as "no answer, keep the page and ask again". Auth work: adversarial review before push. *(A - S)*
+
+### [TD-1340] Switching Google user without signing out shows the first user's admin role until the second user's role check answers - Low
+
+**Raised 2026-12-17, from the TD-1084 follow-up (batch 47); not fixed.** If a staff member switches Google user without signing out, the admin screen shows user A's role until user B's first role check answers. Screen only: the server checks the role on every call. **Fix idea:** clear the held role when the user id changes, in `halatuju-web/src/lib/admin-auth-context.tsx` (about lines 95-99). *(A - S)*
 
 ### [TD-NEW-batch37-dead-functions] Five functions nothing calls - Low - FIXED (2026-12-17)
 
