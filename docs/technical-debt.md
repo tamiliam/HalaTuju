@@ -691,7 +691,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1051** - A wrong-kind certificate with a failed read lifts a red father link - low
 - **TD-1052** - The certificate's Father chip is not compared with the father's IC when the name has no marker - medium
 - ~~**TD-1053** - A birth certificate flagged as doubtful still supplies names for the parent link - medium~~ **Closed per the body (index refreshed 2026-12-16).**
-- **TD-1054** - The household size ask does not show who was counted (bug) - low
+- ~~**TD-1054** - The household size ask does not show who was counted (bug) - low~~ **Closed per the body (index refreshed 2026-12-17).**
 - **TD-1055** - An ask stays open with no upload button after a decline (bug) - low
 - **TD-1056** - The words "Elder brother/sister" are still shown - low
 - **TD-1057** - One ask names two people and has a blank person tag - medium
@@ -12107,11 +12107,11 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 **Fixed 15 Dec 2026 (owner t1; branch td/1053, verdict engine 2026-12-15.1).** `income_engine/relationships.py` now reads the birth certificate through the verdict's own `_usable_relationship_fields`, so a paper the system refused (type not_birth_certificate, wrong_type or not_an_ic) names nobody: it can make the parent link neither green nor red. Before Submit the mother's link is grey (pending). A suspect or unscored certificate still counts. The reviewer's red chip, the officer's item and the student's coach words were reworded the same day. Pinned in `tests/test_td1053_wrong_paper_parent_link.py`. Stricter effect: a refused birth certificate no longer proves the mother's link, even with the right names; the student is asked for the whole page. For a student with one name, it no longer proves the father's link either; after Submit this can turn a verified case into a gap (father's STR: Income card certain/0 -> unverifiable/6, verdict verified -> gap). A stranger's refused paper makes nothing better. Follow-ups: the six TD-NEW entries of 15 Dec at the end of this register.
 
-### [TD-1054] The household size ask does not show who was counted (bug) - low
+### [TD-1054] The household size ask does not show who was counted (bug) - low - FIXED 2026-12-17 (batch 51)
 
 (Was TD-NEW-household-size-card-hides-who-was-counted.) **Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** Found from case 1047: the household size ask does not show who was counted.
 
-**In progress 2026-12-17 (batch 51, branch td/batch-51, not live).** Part 1: `apps/scholarship/household_counted.py` lists who the ask counted, by role only, always adding up to the number it shows (None when it does not). Part 2: the item serializer (moved to `serializers/action_centre.py` to keep `serializers/documents.py` under 600 lines) serves it as `counted` to the student's Action Centre and the officer's case page, with no extra query. Tests in `tests/test_td1054_household_counted.py`. Part 3 (the web card) is still to come, so this stays open. Display only: no count, verdict, band or money moves.
+**FIXED 2026-12-17 (batch 51, branch td/batch-51, not live).** Part 1: `apps/scholarship/household_counted.py` lists who the ask counted, by role only, always adding up to the number it shows (None when it does not). Part 2: the item serializer (moved to `serializers/action_centre.py` to keep `serializers/documents.py` under 600 lines) serves it as `counted` to the student's Action Centre and the officer's case page. Part 3 (web): `lib/householdCounted.ts` words it ("Who we counted: You, Your father, Your mother, Brothers and sisters living at home (2)"; the count shows above one and always for siblings; unknown roles are skipped; null or empty shows nothing) under the description on the student card (`ActionCard.tsx`) and, worded about the student, under the detail in the staff Outstanding panel. Words: `scholarship.actionCentre.householdCounted` and `householdCountedStaff` (ms and ta are first drafts, to be tagged in Sol: sol_tag --new once merged). Tests: `householdCounted.test.ts`, `ActionCentre.householdCounted.test.tsx`, `OutstandingPanel.householdCounted.test.tsx`; the web drift test now reads the serializer from its new file.
 
 ### [TD-1055] An ask stays open with no upload button after a decline (bug) - low
 

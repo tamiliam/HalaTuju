@@ -2088,6 +2088,32 @@
       "progressDone": "{done} daripada {total} selesai",
       "percentComplete": "{pct}% Lengkap",
       "toDo": "Untuk dibuat",
+      "householdCounted": {
+        "line": "Siapa yang kami kira: {list}",
+        "who": {
+          "you": "Anda",
+          "father": "Ayah anda",
+          "mother": "Ibu anda",
+          "brother": "Abang atau adik lelaki anda",
+          "sister": "Kakak atau adik perempuan anda",
+          "guardian": "Penjaga anda",
+          "other": "Seorang lagi di rumah",
+          "siblings": "Adik-beradik yang tinggal di rumah"
+        }
+      },
+      "householdCountedStaff": {
+        "line": "Siapa yang dikira: {list}",
+        "who": {
+          "you": "Pelajar",
+          "father": "Ayahnya",
+          "mother": "Ibunya",
+          "brother": "Abang atau adik lelakinya",
+          "sister": "Kakak atau adik perempuannya",
+          "guardian": "Penjaganya",
+          "other": "Seorang lagi di rumah",
+          "siblings": "Adik-beradik yang tinggal di rumah"
+        }
+      },
       "groupImportant": "Penting: ini sangat membantu permohonan anda",
       "groupUseful": "Berguna: pilihan, hanya jika anda ada",
       "usefulFold": "{count} perkara pilihan",

@@ -26,6 +26,8 @@ export interface ResolutionItem {
   // string[] supports the income reason codes' `members` list (e.g. ['father','brother']);
   // boolean supports flags like `needs_officer_eye` (the circuit-breaker escalation).
   params: Record<string, string | number | boolean | string[]>
+  // TD-1054: who the household-size ask counted, e.g. [{who:'you',n:1},{who:'siblings',n:2}]; null on every other ask.
+  counted?: { who: string; n: number }[] | null
   prompt: string
   // 'clarify'/'human' added by Check 2 STEP 2 (an AI student query / a reviewer-only item).
   kind: 'doc' | 'confirm' | 'explanation' | 'clarify' | 'human'

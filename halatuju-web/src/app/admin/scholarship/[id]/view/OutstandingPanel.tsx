@@ -14,6 +14,7 @@ import type { AdminScholarshipDetail, AdminResolutionItem } from '@/lib/admin-ap
 import { REQUEST_CATEGORIES, REQ_CAT, type ResolvedReq, type T } from './shared'
 import { PHONE_PILL_SM } from '@/lib/phonePill'   // pills on a phone (Mobile M8)
 import { declineList } from '@/lib/declineList'
+import { householdCountedLine } from '@/lib/householdCounted'
 import { formatReadTime, MY_TIME_ZONE } from '@/lib/docChips'
 import { useDateLocale } from './docChipRow'
 
@@ -210,6 +211,9 @@ export function OutstandingPanel({
                             </p>
                             {detail && (
                               <p className="mt-1 text-xs text-ground-500 break-words">{detail}</p>
+                            )}
+                            {householdCountedLine(item.counted, t as never, 'staff') && (
+                              <p className="mt-1 text-xs text-ground-500 break-words" data-household-counted>{householdCountedLine(item.counted, t as never, 'staff')}</p>
                             )}
                             {askedLine(item) && (
                               <p className="mt-1 text-xs text-ground-400" data-asked-line>{askedLine(item)}</p>

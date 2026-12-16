@@ -25,6 +25,8 @@ export interface AdminResolutionItem {
   code: string
   // boolean supports flags like `needs_officer_eye` (the circuit-breaker escalation).
   params: Record<string, string | number | boolean | string[]>
+  // TD-1054: who the household-size ask counted, e.g. [{who:'you',n:1},{who:'siblings',n:2}]; null on every other ask.
+  counted?: { who: string; n: number }[] | null
   prompt: string
   // 'clarify'/'human' are Check 2 items (an AI student query / a reviewer-only item).
   kind: 'doc' | 'confirm' | 'explanation' | 'clarify' | 'human'

@@ -2088,6 +2088,32 @@
       "progressDone": "{done} of {total} done",
       "percentComplete": "{pct}% Complete",
       "toDo": "To do",
+      "householdCounted": {
+        "line": "Who we counted: {list}",
+        "who": {
+          "you": "You",
+          "father": "Your father",
+          "mother": "Your mother",
+          "brother": "Your brother",
+          "sister": "Your sister",
+          "guardian": "Your guardian",
+          "other": "Another person at home",
+          "siblings": "Brothers and sisters living at home"
+        }
+      },
+      "householdCountedStaff": {
+        "line": "Who was counted: {list}",
+        "who": {
+          "you": "The student",
+          "father": "Their father",
+          "mother": "Their mother",
+          "brother": "Their brother",
+          "sister": "Their sister",
+          "guardian": "Their guardian",
+          "other": "Another person at home",
+          "siblings": "Brothers and sisters living at home"
+        }
+      },
       "groupImportant": "Important: these help your case a lot",
       "groupUseful": "Useful: optional, only if you have one",
       "usefulFold": "{count} optional items",

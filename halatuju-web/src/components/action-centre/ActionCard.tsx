@@ -35,6 +35,7 @@ import { DeclineOptional } from './DeclineOptional'
 import { DocSample } from '@/components/DocSample'
 import { docForItem, replaceLocked, replaceRefusalText } from '@/lib/documentReplace'
 import { declineList } from '@/lib/declineList'
+import { householdCountedLine } from '@/lib/householdCounted'
 import { SetAsideCard, DoneCard, OfficerHoldCard } from './StatusCards'
 
 // Confirm-kind queries the student answers with a single tap (resolved in place via onAffirm) —
@@ -101,6 +102,7 @@ export function ActionCard({
   const { t, locale } = useT()
   const src = titleSourceFor(item, icPdfCodeFor(item.code, docs, item.params))
   const tParams = localiseParams(item.params, t)
+  const countedLine = householdCountedLine(item.counted, t)   // TD-1054: who the household-size ask counted
   const { title, desc } = src.kind === 'raw' ? { title: src.text, desc: '' } : itemCopy(t, src, tParams)
   // Human-aware re-ask (#83, owner 2026-07-08): the backend stamps `attempts` on a doc-task when
   // an upload arrived but did NOT clear it (the student re-sent the same file, or a different-but-
@@ -321,6 +323,7 @@ export function ActionCard({
             </div>
           )}
           {desc && <p className="mt-1 text-sm text-ground-500">{desc}</p>}
+          {countedLine && <p className="mt-1 text-sm text-ground-500" data-household-counted>{countedLine}</p>}
           <p className="mt-1 text-sm text-ground-600">{t(whyKeyFor(item))}</p>
           {item.kind === 'doc' && <DocSample docType={item.doc_type} kind={typeof item.params?.results_kind === 'string' ? item.params.results_kind : null} />}
 
