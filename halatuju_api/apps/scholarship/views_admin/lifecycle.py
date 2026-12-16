@@ -157,8 +157,9 @@ class AdminDisbursementScheduleView(_AdminBase):
 
 class AdminDisbursementActionView(_AdminBase):
     """Post-award S4: POST .../disbursements/<pk>/<action>/ where action ∈
-    release | withhold | return | mark_due. The case rule on the tranche's application, then
-    `_tranche_refusal` (the same key for all four). A 'release' (the first one) flips the app
+    release | withhold | return | mark_due. The organisation check comes first (a caller from
+    another organisation gets the same 404 as a missing id), then the case rule on the tranche's
+    application, then `_tranche_refusal` (the same key for all four). A 'release' (the first one) flips the app
     active → maintenance. Returns the refreshed application detail."""
     def post(self, request, pk, action):
         admin = self.get_admin(request)
