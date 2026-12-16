@@ -675,7 +675,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1034** - The officer's panel says "not approved" when the paper in the STR slot is not an STR - low
 - **TD-1035** - The STR holder falls back to the declared earner while a parent's IC is unread - low
 - **TD-1036** - One IC that keeps failing can stop the hourly second read for the ones behind it - low
-- **TD-1037** - "Try again later" stays on the sign step after the 72 hours of second reads end - low
+- ~~**TD-1037** - "Try again later" stays on the sign step after the 72 hours of second reads end - low~~ **Closed per the body (FIXED 2026-12-17, batch 55).**
 - **TD-1038** - `pathway_offer_not_official_stpm` is missing from `CARD_BLOCK_CODES` in `blockers.ts` - low
 - **TD-1039** - A guardianship letter for another child shows the officer `father_patronymic_mismatch` - low
 - **TD-1040** - Comments in `completeness.py` and `income_engine/evidence.py` still speak of un-submitting - low
@@ -12014,7 +12014,9 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 (Was TD-NEW-one-failing-ic-stops-the-sweep.) **Raised 2026-12-13 (request #90 Sprint 3; not fixed, freeze).** `services/read_retry.py`.
 
-### [TD-1037] "Try again later" stays on the sign step after the 72 hours of second reads end - low
+### [TD-1037] "Try again later" stays on the sign step after the 72 hours of second reads end - low - **FIXED 2026-12-17 (batch 55)**
+
+**Fixed 2026-12-17 (batch 55, branch td/batch-55).** The sign step's line (`scholarship.consent.blocker.ic_service_down`, en/ms/ta) now ends with the sentence the Documents blocker already carries: she can send the IC again in the Documents step. Words only; no logic changed. Test: `halatuju-web/src/lib/__tests__/td1037SignStepWords.test.ts`.
 
 (Was TD-NEW-ic-service-down-words-after-72h.) **Raised 2026-12-13 (request #90 Sprint 3; not fixed, freeze).** She can send the IC again; the words do not say so.
 

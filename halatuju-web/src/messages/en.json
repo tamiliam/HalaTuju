@@ -1853,7 +1853,7 @@
       "agree": "I have read and agree to the above.",
       "agreeGuardian": "As parent or guardian, I have read and agree to the above on the applicant's behalf.",
       "blocker": {
-        "ic_service_down": "Our document-check service is temporarily unavailable. Please try again later."
+        "ic_service_down": "Our document-check service is temporarily unavailable. Please try again later. You can also send that IC again in the Documents step."
       },
       "given": "Consent given. Thank you.",
       "givenHeading": "What you agreed to",

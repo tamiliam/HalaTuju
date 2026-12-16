@@ -1853,7 +1853,7 @@
       "agree": "Saya telah membaca dan bersetuju dengan perkara di atas.",
       "agreeGuardian": "Sebagai ibu bapa atau penjaga, saya telah membaca dan bersetuju dengan perkara di atas bagi pihak pemohon.",
       "blocker": {
-        "ic_service_down": "Perkhidmatan semakan dokumen kami tidak tersedia buat sementara waktu. Sila cuba lagi kemudian."
+        "ic_service_down": "Perkhidmatan semakan dokumen kami tidak tersedia buat sementara waktu. Sila cuba lagi kemudian. Anda juga boleh menghantar IC itu sekali lagi dalam langkah Dokumen."
       },
       "given": "Persetujuan diberikan. Terima kasih.",
       "givenHeading": "Apa yang anda persetujui",
