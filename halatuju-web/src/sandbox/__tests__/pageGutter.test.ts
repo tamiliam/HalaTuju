@@ -17,7 +17,7 @@ describe('sandbox page gutter (TD-466 part 2)', () => {
     // surfaces.tsx cannot load under jest (react-markdown is ESM), so read the slugs from source.
     const dir = join(__dirname, '..')
     const slugs = new Set<string>()
-    for (const f of readdirSync(dir).filter((n) => /Surfaces?\.tsx$/.test(n))) {
+    for (const f of readdirSync(dir).filter((n) => /surfaces?\.tsx$/i.test(n))) {
       for (const m of readFileSync(join(dir, f), 'utf8').matchAll(/slug:\s*'([^']+)'/g)) slugs.add(m[1])
     }
     expect(slugs.size).toBeGreaterThan(50)

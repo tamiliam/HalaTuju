@@ -14,7 +14,7 @@ All notable changes to this project will be documented in this file.
 
 ### Batch 45 (2026-12-17, branch td/batch-45, not live)
 
-- fix: TD-466 part 2 the sandbox mounts student page surfaces without its own `px-4` wrapper (`src/sandbox/pageSurfaces.ts`, `layout.sandbox.tsx`, `[surface]/page.sandbox.tsx`), so mobile-check measures them at the width a phone shows. Test: `src/sandbox/__tests__/pageGutter.test.ts`. Sandbox only; no live page changed.
+- fix: TD-466 part 2 the sandbox mounts 30 student page surfaces without its own `px-4` wrapper (`src/sandbox/pageSurfaces.ts`, `layout.sandbox.tsx`, `[surface]/page.sandbox.tsx`), so mobile-check measures them at the width a phone shows. Test: `src/sandbox/__tests__/pageGutter.test.ts`. Sandbox only; no live page changed. No mobile-check reading changed (full run, then the 13 timed-out cells re-run and passed).
 
 ### Batch 39 (2026-12-17, branch td/batch-39, not live)
 
