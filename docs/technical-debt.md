@@ -782,15 +782,15 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1146** - stamped() query cost - low
 - **TD-1147** - An unlock mid-read strands the paper - low
 - **TD-1148** - /scholarship/apply slice rework - low
-- **TD-1149** - The reprocess-ic-vision cron logs no document ids - low
+- ~~**TD-1149** - The reprocess-ic-vision cron logs no document ids - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - **TD-1150** - _note_unresolved_attempts: the _our_side_failed(doc) check runs outside its try/except - low
-- **TD-1151** - No regression test covers M1 on the upload path - low
+- ~~**TD-1151** - No regression test covers M1 on the upload path - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - **TD-1152** - Replace with a file that is not accepted still uses up an upload try, with no warning - medium
 - **TD-1153** - At the upload limit the Remove button brings the upload button back and each upload then fails silently - high
 - **TD-1154** - The cockpit "Allow more uploads" button is missing on an empty slot - medium
 - **TD-1155** - After Google sign-in started from Apply, the IC popup does not open - medium
 - **TD-1156** - The 15-25 age rule runs only on a typed or changed IC - medium
-- **TD-1157** - Flaky test: test_the_expiry_tracks_the_temp_password_ttl_rather_than_copying_it - low
+- ~~**TD-1157** - Flaky test: test_the_expiry_tracks_the_temp_password_ttl_rather_than_copying_it - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - **TD-1158** - Slot #1031 IC raised by hand with no grant log row - low
 - **TD-1159** - offer_wing cuts text at 300 characters, so a web address can be cut and only part of it removed - low
 - **TD-1160** - OCR can glue or misread the issuer name (UTMSPACETM, UTM5PACE) and the one-word rule misses it - low
@@ -806,6 +806,40 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1170** - slip_ic.py spells the text-source words itself instead of importing them from ocr_keep - low
 - **TD-1171** - The lead's IC ruling keeps 2 digits off as red; the owner may choose grey (reply code g2) - low
 - **TD-1172** - An approved future-year STR is Probable on the card (14 Dec ruling) but still counts as breached for the income gate and the coach - medium
+- **TD-1173** - The profile writer and gap engine see raw ask codes, not the question the student answered - medium
+- **TD-1174** - Old cases still leave a held pension out of income per person, and a no-employer EPF reads a retiree's income as RM0 - medium
+- **TD-1175** - On the sweep path, a database error after count_try_once leaves the card counted with no note - low
+- **TD-1176** - test_messages_in_schedule_payload failed once in the full suite: two messages with the same time come back in the wrong order - low
+- **TD-1177** - EPF last month is the last table row, so a small separate row at the end makes epf_average_fits refuse a sound statement - low
+- **TD-1178** - One-month EPF double error: the AI reads months as 1 and copies a member-share total into the last month, and the figure is doubled - low
+- **TD-1179** - ai_read_refused is served in the student document data though no page shows it - low
+- **TD-1180** - The same document can be asked for twice: system, Check 2 and officer asks are not checked against each other - high
+- **TD-1181** - The reviewer cockpit hides closed and waived asks, so the reviewer cannot see that Check 2 already asked and the document arrived - medium
+- **TD-1182** - The parent's IC can be asked twice: system earner_ic_missing and Check 2 {m}_ic_for_str_missing/unreadable both map to parent_ic - medium
+- **TD-1183** - An officer upload closes only the officer's own item; the matching Check 2 or system ask stays open until the next sync - low
+- **TD-1184** - Check 2 asks for documents again although the Check 1 slot already held them (about 101 not explained by design) - medium
+- **TD-1185** - Item titles come from three word sets, and the officer's raw prompt reaches the student untranslated - medium
+- **TD-1186** - The officer's request picker lacks income_support_doc, a pension statement, reference_letter and bank_statement - low
+- **TD-1187** - The server does not validate doc_type on officer asks - low
+- **TD-1188** - Pension proof reuses the payslip slot and the payslip sample - medium
+- **TD-1189** - EPF and salary slip are asked by Check 2 although Check 1 treats them as optional; the student view does not say so - medium
+- **TD-1190** - The optional income_support_doc ask for an informal earner goes out in only 3 cases, while 65 informal_income_detail clarifies went out - low
+- **TD-1191** - No test guarantees that a birth certificate or guardianship letter ask always fires - medium
+- **TD-1192** - Free-text officer queries are always sent as kind 'explanation' with fact 'identity' - low
+- **TD-1193** - A sick or unable-to-work parent is never asked for a medical paper or monthly medical cost - medium-high
+- **TD-1194** - A parent with no contact is never asked whether maintenance is paid - medium-high
+- **TD-1195** - A gap between stated and documented income is reconciled for display only and never asked about - medium
+- **TD-1196** - The student's OKU status (api_student_profiles.disability) is never read in the scholarship app - low
+- **TD-1197** - Rent and debt are mentioned in free text but have no structured field - low
+- **TD-1198** - Retired parents on cases submitted after 2026-12-10 may get no pension ask (possible regression; check first) - medium
+- **TD-1199** - A gap that appears at interviewing or later is never machine-asked - medium
+- **TD-1200** - Opening the reviewer cockpit (a GET) can create items - medium
+- **TD-1201** - Profile staleness: 146 drafts and 52 finals were written before the last resolved Check 2 item, with no flag and no re-run; an edited profile blocks every refresh - medium-high
+- **TD-1202** - Six final profiles were written before the interview started: refresh and auto-finalise bypass the finalise gates - medium-high
+- **TD-1203** - _render_qa has no filter on status, source or resolved_by: officer items and waived items reach the profile text - medium
+- **TD-1204** - Rubric scores, verdict labels and the officer's free-text reason go raw into the final profile, which becomes sponsor text, with no scan for scores or genuineness words - high
+- **TD-1205** - Confirm and document answers with no typed text never reach the profile - low
+- **TD-1206** - 337 shortlisted cases that never submitted have no close or expiry rule and inflate the review counts - medium
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -12168,11 +12202,14 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 - (b) touches 140 (recommended) and 1210 (rejected), both on the STR route, so no band moves.
 - 789 and 1047 are also on the TD-1025 "would go over" list: part of what TD-1025 counts there is a retired father's pension.
 
-**Part (a) DONE (2026-12-16, branch fix/td-1174-pension-income, not live; verdict engine 2026-12-16.3).** `family_earners.pension_sum_roles(app, members)`: on an old case, a `kept_as_live` role with a live payslip-slot paper tagged to it joins the after-submit household sum only (`card_chips_income._salary_route`, `verdict_income_salary._salary_place_verdict`, `_failed_str_headroom_fact`, `_over_limit_item`), read or not, exactly as a payslip: over the line = Rule not met, unreadable = red unreadable Within limit, still being read = pending. Nothing on a new case, a case not yet submitted, a frozen list, a decided case, or inside `derivation_off`. Off the salary route a role whose reading would take a blank-tagged paper is left out (never counted twice). Tests: `test_pension.py` (`TestAnOldCaseSumsAHeldPension`, `TestTheStrFallThroughNeverCountsABlankSlipTwice`), `test_family_earners_stamp.py` (`TestAHeldPensionIsNotSummedOnAFrozenOrDecidedRow`).
+**Part (a) DONE (2026-12-16, branch fix/td-1174-pension-income, not live; verdict engine 2026-12-16.4, renumbered from 2026-12-16.3 at the merge with main, whose 2026-12-16.3 is TD-1080).** `family_earners.pension_sum_roles(app, members)`: on an old case, a `kept_as_live` role with a live payslip-slot paper tagged to it joins the after-submit household sum only (`card_chips_income._salary_route`, `verdict_income_salary._salary_place_verdict`, `_failed_str_headroom_fact`, `_over_limit_item`), read or not, exactly as a payslip: over the line = Rule not met, unreadable = red unreadable Within limit, still being read = pending. Nothing on a new case, a case not yet submitted, a frozen list, a decided case, or inside `derivation_off`. Off the salary route a role whose reading would take a blank-tagged paper is left out (never counted twice). Tests: `test_pension.py` (`TestAnOldCaseSumsAHeldPension`, `TestTheStrFallThroughNeverCountsABlankSlipTwice`), `test_family_earners_stamp.py` (`TestAHeldPensionIsNotSummedOnAFrozenOrDecidedRow`).
 - Suggested new TD: an old case's summed pension has no IC/Relationship tie - low.
 
-**Part (b) DONE (2026-12-16, branch fix/td-1174-pension-income, not live; same verdict engine version 2026-12-16.3, digest re-recorded).** `family_earners.pension_epf_skipped(app, member, fields)`: an EPF read with no employer (`salary_figures.epf_no_employer`) held by a member whose every roster job is `retired_pension` or `unable_allowance`, or on an old case a plain `retired` / `unable` (`family.BENEFIT_OCC`), gives him no figure in `amounts.earner_monthly_income` (he falls to a declared amount or unknown), reads `no_value` in `income_shown`, and is not income evidence in `evidence._member_has_epf_value`, so his pension statement is asked for. Same guards as part (a) through the shared `_pension_rule_reads`: a case not yet submitted, a decided case, a frozen list and `derivation_off` read as before. `unemployed_recent` and every other job still read RM0. Tests: `test_pension_epf.py`.
+**Part (b) DONE (2026-12-16, branch fix/td-1174-pension-income, not live; same verdict engine version 2026-12-16.4).** `family_earners.pension_epf_skipped(app, member, fields)`: an EPF read with no employer (`salary_figures.epf_no_employer`) held by a member whose every roster job is `retired_pension` or `unable_allowance`, or on an old case a plain `retired` / `unable` (`family.BENEFIT_OCC`), gives him no figure in `amounts.earner_monthly_income` (he falls to a declared amount or unknown), reads `no_value` in `income_shown`, and is not income evidence in `evidence._member_has_epf_value`, so his pension statement is asked for. Same guards as part (a) through the shared `_pension_rule_reads`: a case not yet submitted, a decided case, a frozen list and `derivation_off` read as before. `unemployed_recent` and every other job still read RM0. Tests: `test_pension_epf.py`.
 - **Departure from the plan above:** the plan said "Before Submit the same EPF no longer carries Check 1 for that earner". It was not built that way: before Submit nothing moves, so Check 1 still accepts such an EPF for that earner (`TestTheGuards.test_not_yet_submitted`). The rule bites from Submit on, like part (a).
+
+**Round 2 (2026-12-16, same branch, not live; verdict engine 2026-12-16.4).** (1) A decision-time gate replaces "decided = as before": both parts read by when the row was decided (`family_earners.PENSION_RULE_FROM`, `_DECISION_STAMPS`). A row whose decision marks all fall from the cut-off on keeps the rule through the decision and the stamp, so the band does not move at the decision; any mark before the cut-off (even once reopened), or a decided status with no dated mark, reads as before. (2) The officer's total and the card agree on pension cases: the card sum reads a skipped EPF as unread, never RM0. (3) Ask words: a skipped no-employer EPF asks for a paper that shows the monthly income (`show_amount`, via `income_paper_words._epf_refused`), not a clearer copy; the band stays Can't verify, no new weights, words or keys. (4) Tests set the cut-off with the helper `tests/test_pension.py::pension_rule_from(test, when=None)`. `income_shown` joins the verdict_engine file list. New tests: `test_pension_epf.py` (`TestTheGuards.test_decided_after_the_cut_off`, `test_decided_before_the_cut_off`, `test_a_decided_status_with_no_dated_mark`, `test_frozen_after_the_cut_off`, `test_frozen_before_the_cut_off`; `TestTheBandDoesNotMoveAtTheDecision`; `TestAnOldCaseEpfDoesNotMoveAtTheDecision`; `TestANoEmployerEpfIsNoPension.test_the_note_asks_for_a_paper_with_the_amount`; `TestAnOldCasePlainRetiredParent` decided before/after twins), `test_pension_income_agreement.py` (`TestAHeldPensionAgrees`, `TestANoEmployerEpfAgrees`), `test_family_earners_stamp.py` (`TestAHeldPensionAcrossTheDecision`, `TestAHeldPensionDoesNotMoveAtTheDecision`) and the helper's use in `test_pension.py`.
+- Set PENSION_RULE_FROM to the release time at the train.
 - **TD-1174 stays OPEN** (the lead closes it after the owner's check).
 
 ### [TD-1080] Case 95 has no readable income on file - medium
@@ -12485,6 +12522,28 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 
 **Raised 16 Dec 2026 (batch 25, TD-1126 review; not fixed).** `meeting.py:125`, `:146` and `:163` all pass `sendUpdates='none'`, so Google emails no one; the app sends its own mails. Yet `emails/reviewer_interviews.py:20-30` tells the reviewer "It's on your calendar (a Google invite has been sent)" whenever an event exists. The wording is loose even when an event exists. **Fix idea:** reword the line to say the time is on the calendar without claiming a mail was sent; any wording change needs the owner and the i18n rule. *(A - S)*
 
+### [TD-1175] On the sweep path, a database error after count_try_once leaves the card counted with no note - Low
+
+**Raised 16 Dec 2026 (batch 26; logged, not fixed).** In `after_lock_read._judge_late_ic_after_lock` (`after_lock_read.py:148-151`), `count_try_once` marks the card first, then `_stage_attempts_exhausted` runs its own `_our_side_failed` and ask lookups with no guard. A database error there escapes after the mark, so no note is written and later sweeps count nothing. Same gap as the part left open in TD-1150. **Fix idea:** guard `_stage_attempts_exhausted` on the sweep path, or write the mark and the note together, as in TD-1150's open part. *(A - S)*
+
+**Pairs with TD-1150 (2026-12-16).** It pairs with the open part of TD-1150: write the mark and the note together.
+
+### [TD-1176] test_messages_in_schedule_payload failed once in the full suite: two messages with the same time come back in the wrong order - Low
+
+**Raised 2026-12-16; not fixed.** `apps/scholarship/tests/test_interview_comms.py::StudentMessageTests::test_messages_in_schedule_payload` failed once in the full suite on 562b36349 with "Lists differ: ['second', 'first'] != ['first', 'second']", and passed when run alone. Likely cause, not confirmed: the two messages get the same timestamp, and the order has no tiebreak. The payload reads `application.interview_messages.order_by('-created_at')[:20][::-1]` (`apps/scholarship/serializers_admin/interviews.py:73`), and `InterviewMessage.Meta.ordering` is `['created_at']` only (`apps/scholarship/models/interviews.py:167`). **Fix idea:** add a tiebreak (for example id) to the order the schedule payload uses, or have the test set different times. *(A - S)*
+
+### [TD-1177] EPF last month is the last table row, so a small separate row at the end makes epf_average_fits refuse a sound statement - Low
+
+**Raised 16 Dec 2026 (2.5 review; logged, not fixed).** The last month is read as the last row of the table. A small separate row at the end (a bonus, an adjustment, a voluntary top-up or a final part month) makes `epf_average_fits` refuse a sound statement, because the ratio is far over 3x. Not seen in the 19-statement corpus. Where: `doc_parse_epf._last_caruman`, `income_engine/salary_figures.py` `epf_average_fits`. **Fix idea:** re-run the corpus check when new statements arrive; if such a row shows up, skip rows that are not a normal monthly contribution. *(A - S)*
+
+### [TD-1178] One-month EPF double error: the AI reads months as 1 and copies a member-share total into the last month, and the figure is doubled - Low
+
+**Raised 16 Dec 2026 (2.5 round-2 review; logged, not fixed).** If the AI both reads the months as "1" and copies a member-share total into the last month (for example employer 1040.00, employee 880.00, last 880.00), the one-share acceptance passes it and the figure is doubled. It needs two AI mistakes at once. Where: `salary_figures.py` `epf_average_fits`, the n=1 branch. **Fix idea:** in the n=1 branch, refuse a last month that equals a member-share total when the months read is 1. *(A - S)*
+
+### [TD-1179] ai_read_refused is served in the student document data though no page shows it - Low
+
+**Raised 16 Dec 2026 (2.5 round-2 review; logged, not fixed).** The new top-level key `ai_read_refused` (`epf_average_refused`) is served in the student document data. No page shows it, but it is a machine code. **Fix idea:** hide it in `serializers/documents.py` `to_representation`, as is done for `PARENT_IC_RULES`. *(A - S)*
+
 ## Raised 16 Dec 2026 - part 2.1 leftovers and phone-check findings (TD-1132 to TD-1158)
 
 ### [TD-1132] A stranger's newer payslip or EPF sent before the lock can outrank the family's own - low
@@ -12555,17 +12614,25 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 
 **Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** The 2.1c web change moved the application builder on `/scholarship/apply` to load when the form is sent and put the notices on `/scholarship/application` in a lazy chunk, to stay inside the page budget without raising it. The slices need a proper rework so the budget is kept by design. **Fix idea:** split the apply page's slices and re-measure with `npm run gates`. *(A - S)*
 
-### [TD-1149] The reprocess-ic-vision cron logs no document ids - low
+### [TD-1149] The reprocess-ic-vision cron logs no document ids - low - FIXED (2026-12-16)
 
 **Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** The hourly `reprocess-ic-vision` job logs counts but not which documents it read, so a stuck or repeated paper cannot be traced from the log. **Fix idea:** log the ids (numbers only, no names or IC numbers) in one fixed-sentence line, keeping the log-walk ratchets. *(A - S)*
 
-### [TD-1150] _note_unresolved_attempts: the _our_side_failed(doc) check runs outside its try/except - low
+  **Fixed 2026-12-16 (batch 26).** One fixed-sentence info line added in `services/reprocess_sweep.py` (`reprocess_unread_ic_documents`, before the read loop): `reprocess sweep picked: stuck_ids=... service_retry_ids=... approval_ids=...`, document ids only. Dry runs log nothing; what the sweep does is unchanged. Tests: `tests/test_reprocess_sweep_log.py` (ids appear; name, IC number, file name, path absent; dry run silent; result unchanged). `test_td1097_log_calls_walk.py` passes with the ratchets as they were (exc_info 124, exc-arg 20, personal 0).
+
+### [TD-1150] _note_unresolved_attempts: the _our_side_failed(doc) check runs outside its try/except - low - PART DONE 2026-12-16 (check moved inside the guard; the mark and the note are still written apart)
 
 **Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** In `_note_unresolved_attempts` the `_our_side_failed(doc)` check runs outside its try/except. A database error after `count_try_once` leaves the card marked as counted with no note written. **Fix idea:** move the check inside the guarded block, or write the mark and the note together; add a test with a failing check. *(A - S)*
 
-### [TD-1151] No regression test covers M1 on the upload path - low
+  **Part done 2026-12-16 (batch 26).** Moved: in `halatuju_api/apps/scholarship/views/document_attempts.py`, `if _our_side_failed(doc): return` was at line 28, just before `try:` (line 30); it is now the first statement inside the `try:` (lines 29-30, `try:` at 28). Nothing else changed. A database error in the check (its lock test, `refile_lock.closed`, reads the database) is now logged by the note's own `except` ('attempt-stamping failed ...', exc_info) and the read finishes, as for the same error in the ask lookup; before, it escaped the note, so `upload_read.run_read` failed the whole read back to the queue. Test: `apps/scholarship/tests/test_after_lock_sweep.py::ATryCountedOnceWhenTheReadStops::test_a_database_error_in_the_notes_own_check_after_the_mark_is_kept_inside_the_note` (fails on the old code: no warning from the note; passes now; the outcome equals the ask-lookup error's). **Still open:** the card stays marked as counted (`count_try_once`) with no note written, before and after this change (before, the queue's retry counted none because the card was marked). The second fix idea, write the mark and the note together, is not done. **One change on another path (review round 1):** for an after-lock paper that is NOT a marked card (no `count_try_once` before the note), a database error in the `_our_side_failed` check used to escape, so the read went back to the queue and the retry wrote the note; now that one try is logged and not noted, the same as an error in the ask lookup (which was always inside the guard). The officer hand-over is delayed by at most one try.
+
+  **Lead accepted the behaviour change 2026-12-16.** A database error in the check for a non-card after-lock paper is now logged and not noted; officer hand-over is delayed by at most one try. The open part is to write the mark and the note together; it pairs with TD-1175.
+
+### [TD-1151] No regression test covers M1 on the upload path - low - FIXED (2026-12-16)
 
 **Raised 16 Dec 2026 (part 2.1 / TD-1116 reviews; found, not fixed).** Review round 3 (M1) says a failed read (`read_failed=True`) after an EPF move undoes nothing. The sweep path has a test; the upload path (`read_and_judge` with `read_failed=True` when the lock falls in the middle of a deferred read) has none. **Fix idea:** add the test. *(A - S)*
+
+  **Fixed 2026-12-16 (batch 26).** Added `apps/scholarship/tests/test_ask_open_no_refiling.py::TestTheLockFallsDuringTheRead::test_a_read_that_fails_as_the_lock_falls_sends_nothing_back` (line ~497): an EPF sent in the payslip slot is filed as an EPF, the lock falls during the read, the field read is deferred by our side; the paper stays an EPF, no read-as mark, verdict pending. Proof: passes on current code; with `read_failed` temporarily forced False in `upload_read.read_and_judge` it fails (`(salary_slip, True) != (epf, False)`); that edit was reverted. Test only, no engine file changed.
 
 ### [TD-1152] Replace with a file that is not accepted still uses up an upload try, with no warning - medium
 
@@ -12587,9 +12654,11 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 
 **Raised 16 Dec 2026 (owner, phone check of 16 Dec).** The 15-25 age rule (`ic_age.py`, `profile_claim.validate_nric`) runs only on a typed or changed IC. Profiles saved before 15 Dec 2026 are not re-checked. **Owner to decide** whether that is wanted; if so, a one-off check of saved profiles. *(A - S)*
 
-### [TD-1157] Flaky test: test_the_expiry_tracks_the_temp_password_ttl_rather_than_copying_it - low
+### [TD-1157] Flaky test: test_the_expiry_tracks_the_temp_password_ttl_rather_than_copying_it - low - FIXED (2026-12-16)
 
 **Raised 16 Dec 2026 (full run).** `apps/scholarship/tests/test_invitations.py::TestWritingOne::test_the_expiry_tracks_the_temp_password_ttl_rather_than_copying_it` failed once in a full run on 16 Dec and passed alone; likely time-sensitive. **Fix idea:** freeze the clock in the test. *(A - S)*
+
+  **Fixed 2026-12-16 (batch 26).** The test `apps/scholarship/tests/test_invitations.py::TestWritingOne::test_the_expiry_tracks_the_temp_password_ttl_rather_than_copying_it` (line 101) now passes a pinned `now` into `create_or_refresh` and asserts the expiry is exactly 3 days after it (was `.days == 2` against the live clock). Test-only; the check is not weakened.
 
 ### [TD-1158] Slot #1031 IC raised by hand with no grant log row - low
 
@@ -12660,6 +12729,120 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 ### [TD-1172] An approved future-year STR is Probable on the card (14 Dec ruling) but still counts as breached for the income gate and the coach - medium
 
 **Raised 16 Dec 2026 (found while writing the Gopal 2.0 plan; not fixed; money rule).** The owner ruling of 14 Dec 2026 (`docs/decisions.md`, "Two STR rules on the new Income card") says an approved STR of a future year (for example 2027) is Probable and does not block. The Income card follows it: the Year chip is red (`doc_chips_income.py` `_V12_STR_YEAR['future'] = 'not'`, pinned by `tests/test_req90_p2f1_income_chips.py` `test_the_year_stays_in_the_year_chip`), which costs 3 points and lands on Probable. Two other places still follow the older TD-403 ruling (2026-10-26), where a later year is breached: `income_engine/evidence.py` `str_not_breached` returns False for `future` (through `STR_NOT_THIS_YEAR_STATES = ('stale', 'future')`, `income_engine/str_route.py` line 62), so the salary-route documents stay compulsory at the gate; and `future` is in `STR_COACH_STATES` (`str_route.py` line 59), so the student is coached to change the page. **Before any fix:** the builder confirms on a test application whether a future-year STR stops submission today, and lists every caller of `str_not_breached` and `STR_NOT_THIS_YEAR_STATES`. **Fix (after v3.2.0):** make the gate and the coach agree with the 14 Dec ruling, or bring the conflict to the owner if the ruling meant the card only. Gopal 2.0 says only "we will check this page" for a future-year STR until this closes (Gopal plan, G2a). Money rule: Opus build, adversarial review, owner phone check. *(A - S)*
+
+### [TD-1173] The profile writer and gap engine see raw ask codes, not the question the student answered - medium
+
+**Raised 16 Dec 2026 (Guna 2.0 survey; found, not fixed).** Both the profile writer and the gap engine show a Check 2 answer with its question as "prompt or code". `profile_inputs.py` `_render_qa` (line 285) uses `(it.prompt or '').strip() or it.code`, and `gap_engine.py` `_answered_summary` (line 190) uses `(it.prompt or it.code or '').strip()`. For engine clarify items (source check2) and system items the prompt is usually empty, so the AI sees a raw code such as informal_income_detail, not the question the student saw. **Effect:** weaker profile prose, because the AI must guess what was asked. **Fix:** feed the student-facing question text (the Guna 2.0 ask card question, or the i18n title in the meantime). Planned in Guna 2.0 phase U1 (`docs/plans/2026-12-16-guna-2-roadmap.md`), after v3.2.0. *(A - S)*
+
+## Raised 16 Dec 2026 - the Check 2 study (TD-1180 to TD-1206)
+
+### [TD-1180] The same document can be asked for twice: system, Check 2 and officer asks are not checked against each other - high
+
+**Raised 16 Dec 2026 (Check 2 study; found, not fixed). **Finding A1. No de-duplication across sources. Check 2 compares only with Check 2 (`check2_queries.py:306`); system only with system (`resolution.py:206-226`); officer items with nothing (`add_officer_item`, `resolution.py:309-329`; `AdminResolutionItemView`, `views_admin/resolution.py:44-96`). Database unique constraints exist only for (application, code) within system and within Check 2. **Live (last 6 months, submitted apps):** of 235 officer document asks with a typed doc_type, 130 (55%) were raised when a system or Check 2 ask of the same type and member already existed (88) or the Check 1 slot already held that document (92). 103 duplicate pairs (Check 2/officer 67, officer/officer 28). Top types: electricity_bill 25, water_bill 22, epf 18, str 13, salary_slip 7, offer_letter 5. Example applications: 121, 184, 241, 256, 262, 101, 127, 239, 251, 266. **Owner ruling 16 Dec 2026 (reply 1a, `docs/decisions.md`): duplicate officer asks are WARNED, never blocked.** **Fix idea:** one shared check at the point an officer ask is added (and when the machine adds one): same doc_type and member already open, closed or held in the Check 1 slot. The reviewer sees 'already asked' or 'already uploaded' and may still send. Do not make it a hard refusal. Pairs with the cockpit visibility fix in the next entry. **Plan:** Check 2 fixes (`docs/plans/2026-12-16-check2-fixes-roadmap.md`, to be written). *(A - S)*
+
+### [TD-1181] The reviewer cockpit hides closed and waived asks, so the reviewer cannot see that Check 2 already asked and the document arrived - medium
+
+**Raised 16 Dec 2026 (Check 2 study; found, not fixed). **Finding A2. The queue shows open and student-answered items only (`serializers_admin/detail_blocks.py:255-272`). Items closed by the system or an officer, and waived items, are hidden. Open system confirm items that the student cannot see ARE shown, which invites a manual duplicate. **Fix idea:** show closed and waived asks in a collapsed 'already asked' list, and hide system confirm items the student cannot see. Feeds the duplicate warning (A1 entry). **Plan:** Check 2 fixes (`docs/plans/2026-12-16-check2-fixes-roadmap.md`, to be written). *(A - S)*
+
+### [TD-1182] The parent's IC can be asked twice: system earner_ic_missing and Check 2 {m}_ic_for_str_missing/unreadable both map to parent_ic - medium
+
+**Raised 16 Dec 2026 (Check 2 study; found, not fixed). **Finding A3. System `earner_ic_missing` and Check 2 `{m}_ic_for_str_missing` / `{m}_ic_for_str_unreadable` map to the same parent_ic slot, and the two sources never compare. **Identity rail:** parent IC asks sit on the identity path; the fix must not drop a needed ask. **Fix idea:** pick one owner of the parent IC ask (system or Check 2) and make the other defer, or make both go through the shared check from the A1 entry. Needs an adversarial review (identity). **Plan:** Check 2 fixes (`docs/plans/2026-12-16-check2-fixes-roadmap.md`, to be written). *(A - S)*
+
+### [TD-1183] An officer upload closes only the officer's own item; the matching Check 2 or system ask stays open until the next sync - low
+
+**Raised 16 Dec 2026 (Check 2 study; found, not fixed). **Finding A4. An upload against an officer request (`request_code` set) closes only that officer item (`resolution.py:414`; `resolve_doc_items_for_upload`, `resolution.py:379-466`). The matching Check 2 or system item closes only at the next sync, and only if the gap clears. **Fix idea:** on an officer upload, run the sync for the same doc_type and member at once, so the student is not left with a stale open ask. **Plan:** Check 2 fixes (`docs/plans/2026-12-16-check2-fixes-roadmap.md`, to be written). *(A - S)*
+
+### [TD-1184] Check 2 asks for documents again although the Check 1 slot already held them (about 101 not explained by design) - medium
+
+**Raised 16 Dec 2026 (Check 2 study; found, not fixed). **Finding A5. Check 2 document asks raised while the Check 1 slot already held that document: about 101 not explained by design (water/electricity_bill_recheck 80, higher_results_declare_requested 9, higher_results_requested 3, father_income_proof_missing 5, others). `income_doc_stale` (136) and `recent_letter_needed` (40) re-ask by design. Not checked: whether the held document was unreadable or stale. **Fix idea:** first measure how many of the 101 held an unreadable or stale document (then the ask is right). For the rest, skip the ask when the slot holds a readable, current document, or word it as a recheck. Uses the shared check from the A1 entry. **Plan:** Check 2 fixes (`docs/plans/2026-12-16-check2-fixes-roadmap.md`, to be written). *(A - S)*
+
+### [TD-1185] Item titles come from three word sets, and the officer's raw prompt reaches the student untranslated - medium
+
+**Raised 16 Dec 2026 (Check 2 study; found, not fixed). **Finding B2. Item titles come from Check 1 card labels, `actionCentre.item.<code>` text, and the officer's raw prompt. Officer prompts are pre-filled from `requestDocStd` in the officer's language and stored as raw text; the student sees that raw text, untranslated (`halatuju-web/src/lib/actionCentre.ts:241-266`). **i18n rule:** student-facing text needs all three languages. **Fix idea:** one title per doc_type shared by Check 1 and Check 2, translated; the officer's note shown as a note under it, not as the title. Owner approves the wording. **Plan:** Check 2 fixes (`docs/plans/2026-12-16-check2-fixes-roadmap.md`, to be written). *(A - S)*
+
+### [TD-1186] The officer's request picker lacks income_support_doc, a pension statement, reference_letter and bank_statement - low
+
+**Raised 16 Dec 2026 (Check 2 study; found, not fixed). **Finding B3. `REQUEST_CATEGORIES` (`halatuju-web/src/.../shared.tsx:47-76`) lacks `income_support_doc` (`shared.tsx:116-120` admits it), a pension statement, `reference_letter` and `bank_statement`, so an officer must use free text for them. **Fix idea:** add the missing types with their translated labels and samples; pairs with the doc_type validation entry and the pension slot entry. **Plan:** Check 2 fixes (`docs/plans/2026-12-16-check2-fixes-roadmap.md`, to be written). *(A - S)*
+
+### [TD-1187] The server does not validate doc_type on officer asks - low
+
+**Raised 16 Dec 2026 (Check 2 study; found, not fixed). **Finding B4. `views_admin/resolution.py:69` accepts any doc_type string on an officer ask; it is not checked against `DOC_TYPES`. **Fix idea:** reject an unknown doc_type (400) and test it. **Plan:** Check 2 fixes (`docs/plans/2026-12-16-check2-fixes-roadmap.md`, to be written). *(A - S)*
+
+### [TD-1188] Pension proof reuses the payslip slot and the payslip sample - medium
+
+**Raised 16 Dec 2026 (Check 2 study; found, not fixed). **Finding B5. A pension statement is asked into the payslip slot and shown the payslip sample, so the student is shown the wrong example. Related: TD-1174 (held pension in income per person). **Eligibility rail:** a slot change touches how income evidence is read. **Fix idea:** give pension proof its own doc_type, slot and sample, with its own reader entry. Owner phone check; adversarial review before it goes live. **Plan:** Check 2 fixes (`docs/plans/2026-12-16-check2-fixes-roadmap.md`, to be written). *(A - S)*
+
+### [TD-1189] EPF and salary slip are asked by Check 2 although Check 1 treats them as optional; the student view does not say so - medium
+
+**Raised 16 Dec 2026 (Check 2 study; found, not fixed). **Finding B6. EPF and salary slip are optional in Check 1 on both routes (`income_engine/advice.py:196-262`; `services/income_gate.py:109-127`: any one of slip, EPF or support document). Check 2 asks EPF from 99 fathers and 87 mothers, and asks STR-route earners for salary slips. This fits the owner's aim (optional documents for a full verified picture), but the student view should label the ask optional, and EPF should not be asked when it adds nothing. **Needs an owner rule.** **Eligibility rail:** do not make a document compulsory that the gate treats as optional. **Fix idea:** label these asks 'optional' in the student view; ask the owner when EPF adds nothing (for example an STR-route earner whose STR already proves income) and stop asking then. **Plan:** Check 2 fixes (`docs/plans/2026-12-16-check2-fixes-roadmap.md`, to be written). *(A - S)*
+
+### [TD-1190] The optional income_support_doc ask for an informal earner goes out in only 3 cases, while 65 informal_income_detail clarifies went out - low
+
+**Raised 16 Dec 2026 (Check 2 study; found, not fixed). **Finding B7. For an informal earner, 65 `informal_income_detail` clarifies went out, but the optional `income_support_doc` ask goes only via `declared_income_evidence_missing` (3 cases). **Eligibility rail:** the support document counts at the income gate (`income_gate.py:109-127`), so a new ask changes what a family is invited to supply. **Fix idea:** decide with the owner whether the informal-income clarify should offer the support document, labelled optional. **Plan:** Check 2 fixes (`docs/plans/2026-12-16-check2-fixes-roadmap.md`, to be written). *(A - S)*
+
+### [TD-1191] No test guarantees that a birth certificate or guardianship letter ask always fires - medium
+
+**Raised 16 Dec 2026 (Check 2 study; found, not fixed). **Finding B8. The birth certificate (mother earner) and the guardianship letter (guardian earner) are asked only by system tickets, and no test guarantees a ticket always fires. A silent miss would leave the family-link rule without its paper. **Identity rail.** **Fix idea:** add tests over the earner and guardian combinations asserting the ticket exists. **Plan:** Check 2 fixes (`docs/plans/2026-12-16-check2-fixes-roadmap.md`, to be written). *(A - S)*
+
+### [TD-1192] Free-text officer queries are always sent as kind 'explanation' with fact 'identity' - low
+
+**Raised 16 Dec 2026 (Check 2 study; found, not fixed). **Finding B9. `halatuju-web/src/.../useRequests.ts:32` sets kind `explanation` and fact `identity` for every free-text officer query, whatever the question is about. Anything that reads the fact (profile, gap engine) is misled. **Fix idea:** let the officer choose the topic, or send a neutral fact; check what reads `fact` first. **Plan:** Check 2 fixes (`docs/plans/2026-12-16-check2-fixes-roadmap.md`, to be written). *(A - S)*
+
+### [TD-1193] A sick or unable-to-work parent is never asked for a medical paper or monthly medical cost - medium-high
+
+**Raised 16 Dec 2026 (Check 2 study; found, not fixed). **Finding C1. Occupation in (`unable`, `unable_allowance`) is a NON_EARNING state (`family.py:91`): 18 coded cases in 308 submitted, and 56 free-text mentions of medical costs. No ask for a medical paper, the monthly medical cost or a JKM/PERKESO letter. **Rails:** need evidence stays on auditable income documents (`halatuju_need_signal_principle`); a new ask is eligibility-adjacent, so it needs an owner ruling and an adversarial review. **Fix idea:** an optional Check 2 ask for a JKM/PERKESO letter or medical paper when the parent is unable to work; never a subjective proxy for need. **Plan:** Check 2 fixes (`docs/plans/2026-12-16-check2-fixes-roadmap.md`, to be written). *(A - S)*
+
+### [TD-1194] A parent with no contact is never asked whether maintenance is paid - medium-high
+
+**Raised 16 Dec 2026 (Check 2 study; found, not fixed). **Finding C2. Occupation `no_contact`: 22 coded cases (54 with one parent absent, 7 with both); 24 free-text mentions of a single parent or divorce. The student is never asked whether maintenance is paid. **Rails:** income and household composition are eligibility facts; owner ruling and adversarial review first. **Fix idea:** a Check 2 clarify on maintenance (paid, unpaid, unknown), recorded as a fact for the reviewer and the profile; no automatic income change. **Plan:** Check 2 fixes (`docs/plans/2026-12-16-check2-fixes-roadmap.md`, to be written). *(A - S)*
+
+### [TD-1195] A gap between stated and documented income is reconciled for display only and never asked about - medium
+
+**Raised 16 Dec 2026 (Check 2 study; found, not fixed). **Finding C3. `income_engine/household.py:126-172` reconciles stated against documented income but is 'display only'. A large gap is never put to the student. **Eligibility rail.** **Fix idea:** a Check 2 clarify when the gap passes a set threshold (owner sets it); the answer is a fact for the reviewer, not an automatic change. **Plan:** Check 2 fixes (`docs/plans/2026-12-16-check2-fixes-roadmap.md`, to be written). *(A - S)*
+
+### [TD-1196] The student's OKU status (api_student_profiles.disability) is never read in the scholarship app - low
+
+**Raised 16 Dec 2026 (Check 2 study; found, not fixed). **Finding C4. `api_student_profiles.disability` is never read in `apps/scholarship` (4 cases in the study). No ask, no profile fact. **Rails:** disability is sensitive and may bear on eligibility; owner ruling first. **Fix idea:** ask the owner whether OKU should prompt an OKU card ask or only a profile line. **Plan:** Check 2 fixes (`docs/plans/2026-12-16-check2-fixes-roadmap.md`, to be written). *(A - S)*
+
+### [TD-1197] Rent and debt are mentioned in free text but have no structured field - low
+
+**Raised 16 Dec 2026 (Check 2 study; found, not fixed). **Finding C5. Rent (29 text mentions) and debt (20 or fewer) have no structured field. Lower priority: they are not auditable income evidence. **Fix idea:** only record them as reviewer facts if the owner wants; do not feed them into need. **Plan:** Check 2 fixes (`docs/plans/2026-12-16-check2-fixes-roadmap.md`, to be written). *(A - S)*
+
+### [TD-1198] Retired parents on cases submitted after 2026-12-10 may get no pension ask (possible regression; check first) - medium
+
+**Raised 16 Dec 2026 (Check 2 study; found, not fixed). **Finding C6. `pension_amount_unknown` and the pension proof are raised only for cases submitted before `FAMILY_TICKS_KEPT_BEFORE` (2026-12-10) (`income_engine/pension.py:27-48`). Retired parents on newer cases get no pension ask. **Check first** whether this is intended (the job split) before changing anything. Related: TD-1174. **Eligibility rail:** an unasked pension changes income per person. **Fix idea:** read the job-split decision; if unintended, restore the ask for new cases with a regression test and an adversarial review. **Plan:** Check 2 fixes (`docs/plans/2026-12-16-check2-fixes-roadmap.md`, to be written). *(A - S)*
+
+### [TD-1199] A gap that appears at interviewing or later is never machine-asked - medium
+
+**Raised 16 Dec 2026 (Check 2 study; found, not fixed). **Finding C7. Auto asks are created only at `profile_complete` (`services/querying.py:48` `AUTO_QUERY_STATUSES`; `resolution.py:195`; `check2_queries.py:289`). A new gap at interviewing or later is never machine-asked (exception: `higher_owed.LATE_ASK_STATUSES`). 103 applications carry officer items, some of which may be these late gaps. **Fix idea:** extend the status set for the asks that are safe late (documents), or surface 'new gap' to the reviewer so an officer ask replaces it. Pairs with the duplicate warning. **Plan:** Check 2 fixes (`docs/plans/2026-12-16-check2-fixes-roadmap.md`, to be written). *(A - S)*
+
+### [TD-1200] Opening the reviewer cockpit (a GET) can create items - medium
+
+**Raised 16 Dec 2026 (Check 2 study; found, not fixed). **Finding C8. `serializers_admin/detail_blocks.py:263-264` creates items while building the cockpit payload, so a read request writes to the database. It also means two reviewers opening the case can race. **Fix idea:** move item creation to the sync or an explicit action; the GET only reads. **Plan:** Check 2 fixes (`docs/plans/2026-12-16-check2-fixes-roadmap.md`, to be written). *(A - S)*
+
+### [TD-1201] Profile staleness: 146 drafts and 52 finals were written before the last resolved Check 2 item, with no flag and no re-run; an edited profile blocks every refresh - medium-high
+
+**Raised 16 Dec 2026 (Check 2 study; found, not fixed). **Finding D1. 146 drafts were generated before the last resolved Check 2 item; 52 finals before it. No flag, no re-run (`ready_profiles.py` about line 50 skips generated rows; refresh only on `prompt_version` change). Edited profiles block every refresh (`refresh_sponsor_profiles.py:63`). The sponsor can see a profile that omits what the student later answered. **Fix idea:** record the input fingerprint (or last resolved item time) on the profile, show 'out of date' to the reviewer, and re-run on change; for an edited profile, show the reviewer a diff rather than skipping silently. **Plan:** Check 2 fixes (`docs/plans/2026-12-16-check2-fixes-roadmap.md`, to be written). *(A - S)*
+
+### [TD-1202] Six final profiles were written before the interview started: refresh and auto-finalise bypass the finalise gates - medium-high
+
+**Raised 16 Dec 2026 (Check 2 study; found, not fixed). **Finding D2. 6 finals were written before interview start. `refresh_sponsor_profiles` and `_maybe_autofinalise` (`services/querying.py:95-101`) bypass the gates in `queue_finalise` (`profile_finalise.py:55`). Which of them wrote the six was not traced. A final becomes sponsor text, so a bypass is a release risk. **Fix idea:** trace the six, then send both paths through the same gate, with a test that no final exists before interview start. **Plan:** Check 2 fixes (`docs/plans/2026-12-16-check2-fixes-roadmap.md`, to be written). *(A - S)*
+
+### [TD-1203] _render_qa has no filter on status, source or resolved_by: officer items and waived items reach the profile text - medium
+
+**Raised 16 Dec 2026 (Check 2 study; found, not fixed). **Finding D4. `profile_inputs.py` `_render_qa` has no filter, so officer items and waived items reach the profile text. Related: TD-1173 (raw ask codes in `_render_qa` and `gap_engine._answered_summary`), recorded already and not repeated here. **Fix idea:** include answered student items only (not waived, not officer-internal); fix together with TD-1173. **Plan:** Check 2 fixes (`docs/plans/2026-12-16-check2-fixes-roadmap.md`, to be written). *(A - S)*
+
+### [TD-1204] Rubric scores, verdict labels and the officer's free-text reason go raw into the final profile, which becomes sponsor text, with no scan for scores or genuineness words - high
+
+**Raised 16 Dec 2026 (Check 2 study; found, not fixed). **Finding D5. Rubric scores (key: 1-5), interview verdict labels and the officer's free-text `verdict_reason` go raw into the final profile, which becomes sponsor text. The anon copy is scanned for PII at publish (`pool.py:259,338`) but not for scores, bands or genuineness words ('suspect', 'genuine', n/5). **Sponsor-facing leak risk.** **Fix idea:** keep scores and verdict out of the final's input, or add a publish-time scan for them and for genuineness words, and a test; owner approves the word list. Adversarial review before it goes live. **Plan:** Check 2 fixes (`docs/plans/2026-12-16-check2-fixes-roadmap.md`, to be written). *(A - S)*
+
+### [TD-1205] Confirm and document answers with no typed text never reach the profile - low
+
+**Raised 16 Dec 2026 (Check 2 study; found, not fixed). **Finding D6. Confirm and document answers with no typed text (household size, pathway, NRIC confirmations) never reach the profile, and most document facts besides payslip, EPF and the Statement of Intent never reach it. The profile therefore ignores facts the engine knows. **Fix idea:** add a short allowed list of confirmed facts to the profile input (no raw codes, no scores). **Plan:** Check 2 fixes (`docs/plans/2026-12-16-check2-fixes-roadmap.md`, to be written). *(A - S)*
+
+### [TD-1206] 337 shortlisted cases that never submitted have no close or expiry rule and inflate the review counts - medium
+
+**Raised 16 Dec 2026 (Check 2 study; found, not fixed). **Finding E1. 337 shortlisted (pre-submit, `profile_completed_at` null) cases: October 66, November 270; 241 uploaded nothing; the October ones are all past 30 days with up to 4 reminders. No close or expiry rule, so they inflate 'review' counts. **Count from `first_submitted_at` or `shortlisted_at`, not `submitted_at`** (it is later than every upload and is likely reset on re-submit). **Fix idea:** an owner-set expiry that closes the case quietly after the last reminder, and exclude pre-submit cases from review counts. **Plan:** Check 2 fixes (`docs/plans/2026-12-16-check2-fixes-roadmap.md`, to be written). *(A - S)*
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 

@@ -68,7 +68,8 @@ from .genuineness.bands import canonical_status, stored_status
 #   docs/decisions.md, section "2026-11-27 - Verdict engine version history (moved out of
 #   verdict_engine.py)". From 2026-11-18.1 each version also has its note in
 #   model_versions/verdict_engine.json; a new bump writes its note there.
-VERDICT_ENGINE_VERSION = '2026-12-16.3'   # TD-1174 (a): an old case's held pension joins the household sum like a payslip (note in verdict_engine.json).
+VERDICT_ENGINE_VERSION = '2026-12-16.4'   # TD-1174 (a)+(b): a held pension joins the sum like a payslip; a retiree's no-employer EPF is no income (note in verdict_engine.json).
+# 2026-12-16.3 (Audit 14 part 2.5, TD-1080): an EPF average that does not fit the last month gives no figure.
 # 2026-12-16.2 (TD-1044 part B): the SPM slip / STPM IC chip reads a stamped slip's IC.
 # 2026-12-16.1 (TD-1089): "UTMSPACE" in one word marks an offer private only as the read institution field;
 # never on the page, the issuer or the programme; two words "UTM SPACE" as before.

@@ -25,9 +25,9 @@ def _note_unresolved_attempts(app, doc, stale_ids, kept_previous):
       attempt_rejected    — the STR keep-better guard kept the previous proof live
     Best-effort; never blocks the upload response. A read OUR side still owes is no attempt, and after the
     interview lock a paper is no attempt at another member's ask (``refile_lock.asks_tried``)."""
-    if _our_side_failed(doc):
-        return
     try:
+        if _our_side_failed(doc):   # inside the guard: its lock check reads the database (TD-1150)
+            return
         same_file = bool(
             stale_ids and (doc.original_filename or '')
             and ApplicantDocument.objects.filter(

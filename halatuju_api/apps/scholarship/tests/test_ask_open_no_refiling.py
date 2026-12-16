@@ -495,6 +495,22 @@ class TestTheLockFallsDuringTheRead(NoRefilingBase):
         self.assertKeptOut(doc, answer, ask, 'salary_slip', 'mother')
         self.assertLive(epf)
 
+    def test_a_read_that_fails_as_the_lock_falls_sends_nothing_back(self):
+        """TD-1151 (review round 3, M1), the upload path: an EPF sent in his payslip slot is filed as his EPF before the
+        lock, the lock falls in the middle of the read, and the field read then fails on our side (deferred, no
+        fields). ``read_and_judge`` passes ``read_failed=True``: a read that came back with nothing decides nothing, so
+        the move stands, the paper is not marked as read as another type, and it stays 'pending' for the sweep. With
+        ``read_failed`` False it would go back to the payslip slot, held as a wrong paper."""
+        from apps.scholarship.refile_lock import READ_AS
+        app, client = self._household('interviewing')
+        down = {'fields': {}, 'warnings': [], 'student_verdict': 'review_manually', 'service_error': True,
+                'error': 'All AI models failed: gemini-2.5-flash: 503 UNAVAILABLE'}     # our service is down
+        doc, answer = self._send(app, client, 'salary_slip', 'father', '', down, text=_EPF_TEXT,
+                                 during=_lock_now(app))
+        self.assertEqual((doc.doc_type, READ_AS in (doc.read_plan or {})), ('epf', False))
+        self.assertEqual(doc_match_verdict(doc), 'pending')
+        self.assertEqual(answer['match_verdict'], 'pending')
+
 
 class TestAsBefore(NoRefilingBase):
     def test_c_before_the_lock_the_paper_moves_to_its_person(self):

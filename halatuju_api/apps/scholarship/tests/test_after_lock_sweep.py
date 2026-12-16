@@ -404,6 +404,45 @@ class ATryCountedOnceWhenTheReadStops(_Cards):
                 judge_reread_copy(_fresh(self.new))     # judged again: no second try
                 self.assertEqual(self._tries(), 1)
 
+    def test_a_database_error_in_the_notes_own_check_after_the_mark_is_kept_inside_the_note(self):
+        """TD-1150: ``_note_unresolved_attempts`` asks whether the read failed on our side (``_our_side_failed``, which
+        reads the lock from the database) inside its guard. A database error there, once ``count_try_once`` has marked
+        the card, is logged by the note and the read finishes, just as for the same error in the ask lookup, which was
+        always inside the guard. Before, it escaped the note and the whole read failed back to the queue."""
+        from django.db import DatabaseError
+        from apps.scholarship import refile_lock
+        from apps.scholarship.views import document_attempts
+        real_count = refile_lock.count_try_once
+        outcomes = {}
+        for where, target in (('the our-side check', '_our_side_failed'), ('the ask lookup', '_asks_for')):
+            with self.subTest(where):
+                self._wipe()
+                self.good = self._send(walk.HERS)
+                self.ask = self._ask_for('mother')
+                self._lock()
+                marked, raised, real = [], [], getattr(document_attempts, target)
+
+                def count(doc, marked=marked):
+                    marked.append(real_count(doc))
+                    return marked[-1]
+
+                def once_after_the_mark(*args, marked=marked, raised=raised, real=real):
+                    if any(marked) and not raised:
+                        raised.append(True)
+                        raise DatabaseError('the database went away')
+                    return real(*args)
+
+                with patch('apps.scholarship.refile_lock.count_try_once', side_effect=count), \
+                        patch(f'apps.scholarship.views.document_attempts.{target}', side_effect=once_after_the_mark), \
+                        self.assertLogs('apps.scholarship.views.document_attempts', 'WARNING') as logs:
+                    self.new = self._send(ic.STRANGER, request_code=self.ask.code)
+                outcomes[where] = (
+                    len(raised), [r.getMessage().startswith('attempt-stamping failed') for r in logs.records],
+                    _fresh(self.new).read_state, _verdict(self.new),
+                    self._state({'good': self.good, 'new': self.new}))
+        self.assertEqual(outcomes['the our-side check'], outcomes['the ask lookup'])
+        self.assertEqual(outcomes['the ask lookup'], (1, [True], '', 'mismatch', ic.HELD))
+
 
 class CardHeldInAnEmptyPlace(ic.Base):
     """A card our renderer was too busy to open, sent for an ask about a person with no card on file."""

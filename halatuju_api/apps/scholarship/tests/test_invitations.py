@@ -102,9 +102,11 @@ class TestWritingOne(TestCase):
         # A different number here would let the screen say "still valid" about a password the login
         # gate already refuses.
         with override_settings(PARTNER_TEMP_PASSWORD_TTL_DAYS=3):
+            # TD-1157: the clock is pinned (`now=`), so the sum is exact and no real time passes in it.
+            pinned = timezone.now().replace(microsecond=0)
             inv = invitations.create_or_refresh(
-                audience='staff', email='ttl@example.org', partner_admin=self.admin)
-            self.assertEqual((inv.expires_at - timezone.now()).days, 2)   # 3 days, minus rounding
+                audience='staff', email='ttl@example.org', partner_admin=self.admin, now=pinned)
+            self.assertEqual(inv.expires_at - pinned, timedelta(days=3))
 
     def test_a_send_is_remembered_including_a_failure(self):
         inv = invitations.create_or_refresh(

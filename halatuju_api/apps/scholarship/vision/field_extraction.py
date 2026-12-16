@@ -197,7 +197,8 @@ _EX_KEPT = ('parser_version', 'stpm_rows_from_entry', 'stpm_rows_sign_from_point
             'approval_read_until', 'offer_reader_version', 'offer_reader_inputs', '_slip_ocr_diag',
             'exam_year_read', _WARNING_TOPICS_KEY,
             'semester_reader_version', 'semester_reader_inputs',   # semester method Phase 1: the stamp
-            _HIGHER_PAGES_KEY)   # which pages of a higher-results PDF were read
+            _HIGHER_PAGES_KEY,   # which pages of a higher-results PDF were read
+            'ai_read_refused')   # audit 14 part 2.5: epf_contribution_fallback.REFUSED_KEY (no page shows it)
 
 
 def _read_results_slip(doc, ocr, _o, image_fn, pre_words):
