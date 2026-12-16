@@ -3,8 +3,9 @@
 ⚠ WHY THIS IS A MODULE (audit sprint A3.4, 2026-11-10). ``_verdict_income`` was a 210-line
 straight run on the long-function ledger, in a file on the oversize ledger. Its head — the bills,
 STR PRECEDENCE (its body here since TD-1077), the salary route, the undeclared wizard and the
-absent-STR fall-through — stays in ``verdict_engine``; everything after it, the declared STR route, lives here as four named steps:
-the earner's IC, the relationship, the STR document's reading, and placing the verdict.
+absent-STR fall-through — stays in ``verdict_engine``; everything after it, the declared STR
+route, lives here as four named steps: the earner's IC, the relationship, the STR document's
+reading, and placing the verdict.
 
 ⚠ THE SPLIT WAS A PURE MOVE. Every line below is the line that was in ``_verdict_income``, in the
 same order, with the shared ``evidence`` / ``gap`` / ``review`` lists passed explicitly instead of
@@ -19,6 +20,9 @@ the same names, at the end of this file: STR PRECEDENCE (``_str_precedence_verdi
 stronger-proof comparison (``_stronger_income_fact``). ``verdict_engine`` keeps a lazy seam under
 each name, so ``_verdict_income`` and every test that patches ``verdict_engine.<name>`` still
 reach them through ``verdict_engine``; ``_INCOME_BAND_ORDER`` and ``_utility_context`` stay there.
+``_utility_context`` is imported here BY VALUE (bound at load time), so a test that counts or
+patches it must patch this module's name too, not only ``verdict_engine``'s
+(``test_utility_context_once._counted``).
 
 Every collaborator that a test patches at its source (``income_engine.*``,
 ``verdict_income_salary.*``) is still imported INSIDE the function that calls it, exactly as it

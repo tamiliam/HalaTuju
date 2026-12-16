@@ -22,6 +22,7 @@ from unittest import mock
 
 from apps.scholarship import income_engine, verdict_engine
 from apps.scholarship import verdict_income_salary as vis_module
+from apps.scholarship import verdict_income_str as vis_str_module
 from apps.scholarship.tests.test_income_evidence_homes import (
     FATHER_NAME, FATHER_NRIC, IncomeHomesBase, _doc, _str_doc)
 
@@ -82,13 +83,18 @@ class TestTheBillsAreReadOnce(IncomeHomesBase):
                'raised': 'income_proof_present', 'str_settled': 'str_verified'}
 
     def _counted(self, app):
-        """`_verdict_income(app)` with every call to `_utility_context` counted, through BOTH
-        names it is bound under (the salary module imports it at load time)."""
+        """`_verdict_income(app)` with every call to `_utility_context` counted, through all THREE
+        names it is bound under (the salary module and, since TD-1077, the STR module, home of
+        STR PRECEDENCE, import it at load time)."""
+        return self._counting(lambda: verdict_engine._verdict_income(app))
+
+    def _counting(self, call):
         real = verdict_engine._utility_context
         counter = mock.Mock(side_effect=real)
         with mock.patch.object(verdict_engine, '_utility_context', counter), \
-                mock.patch.object(vis_module, '_utility_context', counter):
-            fact = verdict_engine._verdict_income(app)
+                mock.patch.object(vis_module, '_utility_context', counter), \
+                mock.patch.object(vis_str_module, '_utility_context', counter):
+            fact = call()
         return fact, counter.call_count
 
     def _as_before_td287(self, app):
@@ -122,6 +128,15 @@ class TestTheBillsAreReadOnce(IncomeHomesBase):
             with self.subTest(shape=shape):
                 _fact, calls = self._counted(getattr(self, shape)())
                 self.assertEqual(calls, 1, f'{shape}: `_utility_context` ran {calls} times')
+
+    def test_the_counter_sees_str_precedence_read_the_bills_itself(self):
+        """Review M1 (batch 63): STR PRECEDENCE lives in `verdict_income_str` since TD-1077 and
+        reads `_utility_context` through that module's own name. Called with no reading, it must
+        read the bills once, and the counter must see it; a counter blind to that name sees 0."""
+        app = self.str_settled()
+        fact, calls = self._counting(lambda: verdict_engine._str_precedence_verdict(app))
+        self.assertIsNotNone(fact, 'STR PRECEDENCE did not settle this household')
+        self.assertEqual(calls, 1, f'`_utility_context` counted {calls} times')
 
     def test_the_answer_is_the_one_the_old_code_gave(self):
         for shape in self.SHAPES:

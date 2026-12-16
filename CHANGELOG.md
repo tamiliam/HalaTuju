@@ -6,7 +6,8 @@ All notable changes to this project will be documented in this file.
 
 ### Batch 63 (2026-12-17, branch td/batch-63, not live)
 
-- refactor: TD-1077 (batch 63) verdict_engine.py split by route, a pure move. `_str_precedence_verdict` and `_stronger_income_fact` moved byte for byte into `verdict_income_str.py` (the STR route); `verdict_engine` keeps a thin seam under each name, so every reader and every test patch still reaches them. verdict_engine.py 550 to 450 lines; verdict_income_str.py 314 to 444. No answer changes: the verdict engine digest takes one also_ok entry under 2026-12-16.4 (no version bump); the same 105-file test set gives the same counts before and after.
+- refactor: TD-1077 (batch 63) partly fixed: verdict_engine.py split by route, first part, a pure move. `_str_precedence_verdict` and `_stronger_income_fact` moved byte for byte into `verdict_income_str.py` (the STR route); `verdict_engine` keeps a thin seam under each name, so every reader and every test patch still reaches them. verdict_engine.py 550 to 450 lines; verdict_income_str.py 314 to 448. No answer changes: the verdict engine digest takes one also_ok entry under 2026-12-16.4 (no version bump); the same 105-file test set gives the same counts before and after. Still open: the income head (`_utility_context`, `_verdict_income`) and `_verdict_pathway`.
+- test: review M1 (batch 63) `test_utility_context_once` also counts `verdict_income_str._utility_context` (imported there by value), with a new test that STR PRECEDENCE called with no reading is counted once.
 
 ### fix: an old case's held pension counts as income (2026-12-16, branch fix/td-1174-pension-income, not live; api)
 
