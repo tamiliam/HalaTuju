@@ -501,16 +501,16 @@ def _salary_route(application, members, s, bc, gl, household=None, pensions=()):
     """One salary route of ``members``: their entries, then ONE Within limit entry on their amounts added up.
     After submit ``members`` is every working member; before submit it is one earner. ``household`` = every
     working member, for whose paper an untagged letter is. ``pensions`` (``family_earners.pension_sum_roles``,
-    TD-1174 a): an old case's held pensions, in the sum only, with no entry of their own."""
+    TD-1174 a): an old case's held pensions, summed like a payslip earner's amount, with no entry of their own."""
     from . import doc_chips_income, income_informal_cap
-    from .income_engine import declared_amount, earner_monthly_income
+    from .income_engine import declared_amount
     from .income_engine.amounts import household_income_line
     entries, items, unread, still_reading, informal = [], [], [], [], []
     claimed = []        # the items again, an unproven typed amount counted: for the rule only, never for the proof
-    for member in members:
+    for member in list(members) + [m for m in pensions if m not in members]:
         earner = _earner_entries(application, member, s, bc, gl)
         proof = earner[0]
-        entries += earner
+        entries += earner if member in members else []      # a held pension: in the sum only (TD-1174 a)
         amount, rests_on_informal = income_informal_cap.card_income(application, member, household or members)
         if _typed_beside_a_paper_being_read(application, member, proof, amount):
             amount, rests_on_informal = None, False
@@ -523,8 +523,6 @@ def _salary_route(application, members, s, bc, gl, household=None, pensions=()):
         items.append({'amount': amount, 'state': 'unreadable' if amount is None else 'read'})
         typed = declared_amount(application, member) if amount is None and not _proof_waiting(proof) else None
         claimed.append(items[-1] if typed is None else {'amount': float(typed), 'state': 'read'})
-    held = [{'amount': earner_monthly_income(application, m)[0], 'state': 'read'} for m in pensions]
-    items, claimed = items + held, claimed + held
     line = household_income_line(application)
     limit = doc_chips_income.v11_within_limit(items, line)
     if not limit['over_limit']:
