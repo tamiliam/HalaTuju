@@ -48,4 +48,28 @@ describe('TD-939: the Earns chip follows role and name', () => {
     show({ household_earners: [{ role: 'brother', name: '', kind: 'work' }] })
     expect(screen.getAllByText(`${FA}.earns`)).toHaveLength(1)
   })
+
+  it('a nameless earner goes to the nameless brother, not the named one who studies', () => {
+    const { container } = show({
+      other_family_members: [
+        { role: 'brother', name: 'Sample Name A', occupation: 'student' },
+        { role: 'brother', name: '', occupation: 'factory' },
+      ],
+      household_earners: [{ role: 'brother', name: '', kind: 'work' }],
+    })
+    const items = container.querySelectorAll('li')
+    expect(items[0].textContent).not.toContain(`${FA}.earns`)
+    expect(items[1].textContent).toContain(`${FA}.earns`)
+  })
+
+  it('two same-role members with the same name: the first listed gets the chip', () => {
+    const same = { role: 'brother', name: 'Sample Name A', occupation: 'factory' }
+    const { container } = show({
+      other_family_members: [same, { ...same }],
+      household_earners: [{ role: 'brother', name: 'Sample Name A', kind: 'work' }],
+    })
+    const items = container.querySelectorAll('li')
+    expect(items[0].textContent).toContain(`${FA}.earns`)
+    expect(items[1].textContent).not.toContain(`${FA}.earns`)
+  })
 })

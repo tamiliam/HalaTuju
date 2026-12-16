@@ -74,7 +74,11 @@ export function earningKeys(app: AdminScholarshipDetail, members: Member[], earn
     if (i >= 0) { left.splice(i, 1); keys.add(m.key) }
   }
   members.forEach((m) => { if (m.name) take(m, (e) => e.role === m.role && sameName(e.name, m.name)) })
-  members.forEach((m) => { if (!keys.has(m.key)) take(m, (e) => e.role === m.role) })
+  // An earner with no name goes to an unnamed member of the role first, then to the first unmarked one.
+  const unmarked = (named: boolean) => (m: Member) => !keys.has(m.key) && (named || !m.name)
+  for (const pass of [false, true]) {
+    members.filter(unmarked(pass)).forEach((m) => take(m, (e) => e.role === m.role))
+  }
   return keys
 }
 

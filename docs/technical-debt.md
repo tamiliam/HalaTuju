@@ -11927,6 +11927,8 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 
 **Fixed 2026-12-17 (batch 53).** Web only, display only. `FamilyAnswers.tsx` now matches the chip with the new `earningKeys`: on the salary route, with the served `household_earners`, a member earns when a served earner has the same role and name (each served earner used once; an earner with no name match takes the first unmarked member of that role). The STR route and an older api (no `household_earners`) match on role as before. Type: `household_earners` added to `AdminScholarshipDetail` (`lib/admin-api/applications.ts`). Test: `FamilyAnswers.earnsChip.test.tsx` (4; the two-brothers case fails on the old code). No new words, no layout change.
 
+The STR route and frozen or decided cases (no `household_earners` served) keep role-only matching; display only. Follow-up (review): a nameless earner goes to an unnamed member of the role first.
+
 ### [TD-955] "Unable to work" members have no display kind on the Documents earner list - low ✅ CLOSED 2026-12-08
 
 **Closed 2026-12-08 (family list, owner ruling of 8 Dec).** The owner ruled that a retired member, or one unable to work, is an earner like any other. There is no separate pension track, so the PENSION A text below no longer applies. The family-list build puts an "unable" member on the earner list with the kind `work` (`halatuju_api/apps/scholarship/family_earners.py`). The Documents earner list shows that member with the normal earner card. No third kind and no new words are needed. It goes live with the family list.
