@@ -178,3 +178,45 @@ describe('TD-460(b) — the income wizard shows a failed save', () => {
     expect(screen.queryByText(NOT_SAVED)).toBeNull()
   })
 })
+
+// TD-583: `saveDeclared` built the next map from the `ans` of the last render, so a second figure
+// saved before the wizard re-rendered (two quick blurs) dropped the first, on the screen and in the
+// request. Made-up figures; one untagged, read supporting letter counts for every earner who declared
+// an amount, so each member's "income shown" cue reads the wizard's own state of that member's figure.
+describe('TD-583 — two typed incomes saved back to back keep both', () => {
+  const LETTER = { id: 21, doc_type: 'income_support_doc', household_member: '',
+                   vision_fields: { student_verdict: 'ok' } } as unknown as ApplicantDocument
+  const twoEarners = { income_route: 'salary', income_earner: 'father',
+                       income_working_members: ['father', 'mother'], income_declared: {} }
+
+  it('both figures are in the second request and in the wizard state', async () => {
+    wizard(twoEarners, [LETTER])
+    for (const door of screen.getAllByText(`${W}.declared.cantGet`)) {
+      await act(async () => { fireEvent.click(door) })
+    }
+    const [fatherBox, motherBox] = screen.getAllByPlaceholderText(`${W}.declared.placeholder`)
+    expect(screen.queryAllByText(`${W}.incomeShown`)).toHaveLength(0)
+    // One act: no re-render between the two blurs, which is exactly the quick-blur case.
+    await act(async () => {
+      fireEvent.change(fatherBox, { target: { value: '450' } })
+      fireEvent.blur(fatherBox, { target: { value: '450' } })
+      fireEvent.change(motherBox, { target: { value: '600' } })
+      fireEvent.blur(motherBox, { target: { value: '600' } })
+    })
+    const sent = mockApi.updateScholarshipDetails.mock.calls.map((c) => c[1])
+    expect(sent).toEqual([{ income_declared: { father: 450 } },
+                          { income_declared: { father: 450, mother: 600 } }])
+    expect(screen.getAllByText(`${W}.incomeShown`)).toHaveLength(2)   // both figures held in state
+  })
+
+  it('a single save sends what it always sent', async () => {
+    wizard({ ...twoEarners, income_declared: { father: 300 } }, [LETTER])
+    const [fatherBox] = screen.getAllByPlaceholderText(`${W}.declared.placeholder`)
+    await act(async () => {
+      fireEvent.change(fatherBox, { target: { value: '450' } })
+      fireEvent.blur(fatherBox, { target: { value: '450' } })
+    })
+    expect(mockApi.updateScholarshipDetails.mock.calls.map((c) => c[1]))
+      .toEqual([{ income_declared: { father: 450 } }])
+  })
+})

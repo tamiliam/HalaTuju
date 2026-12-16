@@ -17,7 +17,7 @@
  * (a `useEffectOnce`-style hook, or an honest dependency list) is a later design job. Until then
  * the entries stay, and this file may not gain a third.
  */
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import {
   updateScholarshipDetails,
   type ApplicantDocument,
@@ -105,7 +105,13 @@ export default function IncomeWizard({
   // longer ticks, so the served list, when there is one, is used as it is; see `members` below).
 
   const saves = useFailedSaves()   // TD-460(b): a failed save is SHOWN by field, never swallowed
+  // TD-583: the newest declared-income map, kept current by `save` the moment a patch is made, so a
+  // second figure saved before the re-render (two quick blurs) is built on the first, not on `ans`.
+  const declaredRef = useRef(ans.income_declared)
   const save = async (patch: Record<string, unknown>) => {
+    if ('income_declared' in patch) {
+      declaredRef.current = patch.income_declared as Partial<Record<WorkingMember, number>>
+    }
     setAns((a) => ({ ...a, ...patch }))
     if (!token) return
     const ticket = saves.begin(patch)
@@ -171,7 +177,7 @@ export default function IncomeWizard({
   // Phase 2A: persist a member's declared average monthly income (0/blank → clear the entry).
   const saveDeclared = (m: WorkingMember, raw: string) => {
     const n = clampDeclared(raw)
-    const next = { ...(ans.income_declared || {}) } as Partial<Record<WorkingMember, number>>
+    const next = { ...(declaredRef.current || {}) } as Partial<Record<WorkingMember, number>>
     if (n > 0) next[m] = n
     else delete next[m]
     save({ income_declared: next })
