@@ -13,7 +13,7 @@
  *                       default run before a push.
  *
  * ⚠ THE DEFAULT RUN MEASURES THIS BRANCH, WITH LIVE DATA. Locally the app calls its API at
- * `APP_API` (`.env.local`, normally localhost:8000), which is usually not running — and the live API
+ * `APP_API` (`NEXT_PUBLIC_API_URL`, normally localhost:8000), which is usually not running — and the live API
  * refuses a localhost origin (no CORS header). So the spec PROXIES: each GET/HEAD the page sends to
  * `APP_API/api/…` is fetched from `LIVE_API` by Playwright's own request client (not bound by CORS)
  * and handed back with an `access-control-allow-origin` for the page; preflights are answered too.
@@ -50,35 +50,29 @@ export function isLocal(base: string): boolean {
 /** The sandbox only exists on a local dev server started with NEXT_PUBLIC_SANDBOX=1. */
 export const SANDBOX_ON = isLocal(BASE)
 
-/** `NEXT_PUBLIC_API_URL` from an env file, or undefined. */
-function envFileApi(file: string): string | undefined {
-  const full = path.join(WEB_ROOT, file)
-  if (!fs.existsSync(full)) return undefined
-  const m = fs.readFileSync(full, 'utf8').match(/^NEXT_PUBLIC_API_URL=(.+)$/m)
-  return m ? m[1].trim().replace(/\/$/, '') : undefined
-}
+/**
+ * The API the LOCAL app calls: `NEXT_PUBLIC_API_URL` from the process environment, else next.config.js's
+ * own default. This tool opens no env file (TD-NEW-mobile-check-envfileapi-reads-env): `next dev` is
+ * started by the config with this same process env, so both sides read the same value. To point the
+ * app elsewhere, set the variable in the shell for the run.
+ */
+export const APP_API = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/$/, '')
 
 /**
- * The API the LOCAL app calls: what `next dev` reads — the process env first, then `.env.local`,
- * then next.config.js's own default.
+ * The live API, a non-secret constant (a public service URL). It must equal the Dockerfile's
+ * `ARG API_URL` default, which is what Cloud Build actually bakes in; if the two disagree, or the
+ * Dockerfile has none, the check stops rather than pick one. Change both together.
  */
-export const APP_API = (process.env.NEXT_PUBLIC_API_URL || envFileApi('.env.local')
-  || 'http://localhost:8000').replace(/\/$/, '')
+export const LIVE_API = 'https://halatuju-api-90344691621.asia-southeast1.run.app'
 
-/**
- * The live API: `.env.production`'s NEXT_PUBLIC_API_URL, which must equal the Dockerfile's
- * `ARG API_URL` default (what Cloud Build actually bakes in). Read, never typed here; if the two
- * disagree, the check stops rather than pick one.
- */
 export function liveApi(): string {
-  const env = envFileApi('.env.production')
   const docker = (fs.readFileSync(path.join(WEB_ROOT, 'Dockerfile'), 'utf8')
     .match(/^ARG API_URL=(\S+)$/m) ?? [])[1]?.replace(/\/$/, '')
-  if (!env || !docker || env !== docker) {
-    throw new Error(`mobile-check: cannot settle the live API — .env.production says ${env ?? 'nothing'}, `
+  if (!docker || LIVE_API !== docker) {
+    throw new Error(`mobile-check: cannot settle the live API - targets.ts says ${LIVE_API}, `
       + `the Dockerfile's ARG API_URL says ${docker ?? 'nothing'}. They must exist and agree.`)
   }
-  return env
+  return LIVE_API
 }
 
 /** Proxy the local app's API calls to the live API (see the header): only when pages are local. */

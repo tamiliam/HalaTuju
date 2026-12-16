@@ -19,7 +19,9 @@ Three properties, each of which is the reason a figure here can be trusted:
 
 Idempotent: a line is keyed on (period_month, source, service, sku), so re-running a folder never
 doubles it. **Plain `--dir` is INSERT-ONLY (batch 32, lead's ruling 2026-12-16):** a key the ledger
-already holds is skipped and REPORTED, exactly as `--drive` does, and no field of that row changes -
+already holds is skipped, exactly as `--drive` does, and no field of that row changes (an identical
+line - same invoice reference and same figure - is skipped SILENTLY; a line with a different reference
+or figure is skipped and REPORTED) -
 so an owner's note, period note or held-back ringgit figure cannot be overwritten by a re-import.
 **To correct a line already in the ledger, pass `--replace` with `--dir`:** that UPSERTS on the key,
 like `sync_gcp_costs`, and overwrites the figure, rate, reference, period note and note. `--replace`
@@ -70,6 +72,8 @@ class Command(BaseCommand):
         parser.add_argument('--dir',
                             help='Folder holding the invoice PDFs. With --apply it only INSERTS '
                                  'lines the ledger does not hold yet; a line already held is '
+                                 'skipped: an identical line (same invoice reference and figure) '
+                                 'silently, a line with a different reference or figure is '
                                  'skipped and reported. Add --replace to correct held lines.')
         parser.add_argument('--drive', action='store_true',
                             help='Read the PDFs from the Drive folder in SUPPLIER_BILLS_FOLDER '

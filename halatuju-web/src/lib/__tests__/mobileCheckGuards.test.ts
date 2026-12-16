@@ -2,7 +2,9 @@
  * TD-450 part b: the pure checks behind `npm run mobile-check` that decide whether a cell landed on the
  * page it asked for, and whether the baseline still matches the targets. No browser needed.
  */
-import { currentCellKeys, errorShellProblem, landedProblem, selectTargets, staleBaselineKeys, warmLine, type Target } from '../../../mobile-check/targets'
+import * as fs from 'fs'
+import * as path from 'path'
+import { LIVE_API, liveApi, currentCellKeys, errorShellProblem, landedProblem, selectTargets, staleBaselineKeys, warmLine, type Target } from '../../../mobile-check/targets'
 import { DEV_ENV_FILES, dummySupabaseEnv } from '../../../mobile-check/supabaseEnv'
 
 const target = { url: 'http://localhost:3100/login?next=/x', finalPath: '/' }
@@ -124,5 +126,22 @@ describe('warmLine', () => {
   it('rounds to whole seconds', () => {
     expect(warmLine('en', 1, 2, '/', 499)).toBe('warm en 1/2 / 0 s')
     expect(warmLine('ta', 2, 2, '/x', 1_500)).toBe('warm ta 2/2 /x 2 s')
+  })
+})
+
+describe('mobile-check reads no env file (TD-NEW-mobile-check-envfileapi-reads-env)', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../../../mobile-check/targets.ts'), 'utf8')
+  // Drop comments, so the explanation above may name the files; only code is judged.
+  const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+
+  it('holds no env file name in its code', () => {
+    expect(code).not.toMatch(/['"`/]\.env[\w.]*/)
+    expect(code).not.toMatch(/envFileApi/)
+  })
+
+  it('the live API constant equals the Dockerfile ARG default, and liveApi() returns it', () => {
+    const docker = fs.readFileSync(path.join(__dirname, '../../../Dockerfile'), 'utf8').match(/^ARG API_URL=(\S+)$/m)
+    expect(docker?.[1]).toBe(LIVE_API)
+    expect(liveApi()).toBe(LIVE_API)
   })
 })

@@ -429,6 +429,18 @@ class TestPlainDirIsInsertOnly(_OwnerFiledRows, TestCase):
         self.assertEqual(row.amount_original, Decimal('10.00'))
         self.assertEqual(row.updated_at, stamp)
 
+    def test_an_identical_reimport_is_skipped_silently(self):
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, 'bill.pdf').write_bytes(b'%PDF-fake')
+            with _Drive([_invoice(amount='10.00')]):
+                _run('--dir', d, '--apply')
+            with _Drive([_invoice(amount='10.00')]):
+                out = _run('--dir', d, '--apply')
+        self.assertIn('0 ledger rows written', out)
+        self.assertNotIn('  ! ', out)            # no problem line for an identical line
+        self.assertNotIn('already in the ledger', out)
+        self.assertEqual(PlatformCost.objects.count(), 1)
+
     def test_replace_is_refused_with_drive_and_writes_nothing(self):
         with _Drive([_invoice()]):
             with self.assertRaisesMessage(CommandError, '--replace is allowed with --dir only'):
