@@ -170,6 +170,17 @@ class StudentMessageTests(_Base):
         payload = interview_schedule_payload(self.app)
         self.assertEqual([m['text'] for m in payload['messages']], ['first', 'second'])
 
+    def test_messages_with_the_same_time_come_back_oldest_id_first(self):
+        # TD-1176: two messages stamped with the same instant must still come back in
+        # the order they were written (lower id first), never swapped.
+        from apps.scholarship.models import InterviewMessage
+        scheduling.send_student_message(self.app, text='alpha')
+        scheduling.send_student_message(self.app, text='beta')
+        same = timezone.now()
+        InterviewMessage.objects.filter(application=self.app).update(created_at=same)
+        payload = interview_schedule_payload(self.app)
+        self.assertEqual([m['text'] for m in payload['messages']], ['alpha', 'beta'])
+
     @override_settings(SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
     def test_message_endpoint_own_application_only(self):
         client = APIClient()

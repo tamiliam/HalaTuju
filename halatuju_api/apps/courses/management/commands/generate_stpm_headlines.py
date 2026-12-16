@@ -127,7 +127,7 @@ class Command(BaseCommand):
             try:
                 headlines = _ask(client, [SYSTEM_PROMPT, user_prompt])
             except Exception as e:
-                self.stderr.write(f'Batch {i // BATCH_SIZE + 1} failed: {e}')
+                self.stderr.write(f'Batch {i // BATCH_SIZE + 1} failed: {type(e).__name__}')
                 failed += len(batch)
                 time.sleep(5)
                 continue

@@ -236,7 +236,7 @@ def ocr_document(doc) -> dict:
     with _doc_usage_ctx(doc):
         image = _v._fetch_image_bytes(doc.storage_path)
         if image is None:
-            return {'text': '', 'error': 'could not fetch image'}
+            return {'text': '', 'error': 'could not fetch image', TEXT_SOURCE: ''}
         out, source = _text_and_source(doc, image)
     ocr_keep.keep(doc, out.get('pages_text') or out.get('text'), source=source,
                   reader='ocr_document')   # OCR S0b: never fails the read

@@ -19,6 +19,18 @@ All notable changes to this project will be documented in this file.
 - fix: TD-1150 (part done) in `_note_unresolved_attempts` the our-side check now runs inside its try/except, so a database error there after `count_try_once` is logged by the note and the read finishes instead of failing back to the queue. Test `test_a_database_error_in_the_notes_own_check_after_the_mark_is_kept_inside_the_note`. Still open: the mark and the note are written apart.
 - fix: TD-1149 follow-up: the sweep logs under the package logger ('apps.scholarship.services', as the logger-name guard requires) and its test uses an agreed fake IC (birth date 030303). Also logged TD-1175 (not fixed).
 - docs: TD-1174 index pointer added (main's pension entry had none); new TD-1176 (Low): test_messages_in_schedule_payload failed once in the full suite on 562b36349 and passed alone, likely a same-timestamp order with no tiebreak (not fixed).
+### Batch 28 (2026-12-16, branch td/batch-28, not live)
+
+- fix: TD-842 part (batch 28) `generate_stpm_headlines` and `validate_stpm_urls` print the error class only, not the error text. New guard `test_td842_command_exception_text.py` scans every management command for exception text in a write call; exact allow-list (`split_combined_results.py` 2, `record_platform_cost.py` 1) can only shrink for the forms the guard covers. TD-842 stays open (part done); TD-1209 raised.
+
+### Batch 27 (2026-12-16, branch td/batch-27, not live)
+
+- fix: TD-1176 the interview schedule payload orders messages by `-created_at, -id`, so same-time messages keep write order. New test `test_messages_with_the_same_time_come_back_oldest_id_first`; Meta.ordering untouched (needs a migration).
+- fix: TD-1175 and TD-1150 (batch 27) a card's once-only try mark (`count_try_once`) and its note are written in one transaction (`_count_once_with`) on the upload path and the late-IC sweep; a failed note or a database error leaves no mark, so the next judging counts the try. Tests `TheMarkAndTheNoteTogether` in `test_after_lock_sweep.py`.
+- fix: TD-1169 (batch 27) `ocr_document` returns `text_source: ''` when the file cannot be fetched, so its answer shape is even. Test `test_a_failed_fetch_returns_an_empty_text_source` in `test_ocr_keep.py`. TD-1207 raised for `ocr_document_full`.
+- fix: TD-1163 (batch 27) the slip IC reasons and the record keys slip_ic_reader, slip_ic_source and nric_reason join the replay vocabulary (`vocab_engine.py`), so the replay scrubber keeps them. Test `test_td1163_slip_ic_vocab.py`. not_printed still missing.
+- docs: TD-1170 (batch 27) tried with a shared-words module (`ocr_source_words.py`) and reverted: `slip_ic.py` is a `results_doc` model file, so the change moves its digest and adds an unregistered import (two `test_model_versions.py` failures). It needs a version bump and a register edit. Still open, with a dated note.
+- docs: TD-1208 (Low) raised, not fixed: the older IC No reason not_printed is still missing from the replay vocabulary (`vocab_engine.py`), so the replay scrubber hashes it. Numbered TD-1208 after the main merge (main took TD-1177 to TD-1179 and TD-1180 to TD-1206).
 
 ### Audit fix part 2.0 (2026-12-16, branch docs/audit-s2-pension, docs only)
 

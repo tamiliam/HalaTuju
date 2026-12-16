@@ -1,5 +1,7 @@
 """The R2 code vocabulary, part 2 (see `vocab`): snake_case literals of the engine modules of v3.1.0 AND
-main, generated once on 2026-11-14. Regenerating it is a reviewed change, never a run-time step."""
+main, generated once on 2026-11-14. Regenerating it is a reviewed change, never a run-time step.
+Added by review since: TD-1163 (2026-12-16), the slip IC reasons of ``slip_ic_match`` and the chip code, and the
+record keys ``slip_ic_reader``, ``slip_ic_source`` and ``nric_reason``."""
 from . import scrub
 
 scrub.register_codes((
@@ -327,6 +329,7 @@ scrub.register_codes((
     'no_balance',
     'no_checker',
     'no_contact',
+    'no_ic',
     'no_ref',
     'no_vircle_id',
     'not_awarded',
@@ -336,10 +339,13 @@ scrub.register_codes((
     'not_genuine',
     'not_payable_in_run',
     'not_pending',
+    'not_stamped',
+    'not_whole',
     'note_kind',
     'note_path',
     'nric_match',
     'nric_mismatch',
+    'nric_reason',
     'nric_status',
     'occupation_other',
     'offer_issuer_not_checked',
@@ -360,6 +366,8 @@ scrub.register_codes((
     'on_hold_in_run',
     'on_str',
     'on_topic',
+    'one_digit',
+    'only_differs',
     'only_spm',
     'org_admin',
     'org_admin_signed_at',
@@ -474,6 +482,9 @@ scrub.register_codes((
     'slip_count',
     'slip_grade_mismatch',
     'slip_grade_uncertain',
+    'slip_ic_not_captured',
+    'slip_ic_reader',
+    'slip_ic_source',
     'slip_name_mismatch',
     'slip_skewed_unclear',
     'slip_subjects_extra',

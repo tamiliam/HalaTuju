@@ -79,7 +79,7 @@ class Command(BaseCommand):
                         alive += 1
 
                 except Exception as e:
-                    errors.append((course.course_id, course.mohe_url, str(e)))
+                    errors.append((course.course_id, course.mohe_url, type(e).__name__))
 
                 if i % 25 == 0:
                     self.stdout.write(f'  Checked {i}/{total}...')

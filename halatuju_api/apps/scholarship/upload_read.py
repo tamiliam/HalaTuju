@@ -290,7 +290,7 @@ def judge(app, doc, *, staged, stale_ids, existing_live, after_lock_only=False):
     from django.conf import settings as _settings
     from . import slot_writes
     from .serializers import ApplicantDocumentSerializer
-    from .views import (_ACADEMIC_SINGLE_TYPES, _collapse_duplicate_docs, _flag_needs_officer_eye,
+    from .views import (_ACADEMIC_SINGLE_TYPES, _collapse_duplicate_docs, _count_once_with, _flag_needs_officer_eye,
                         _note_unresolved_attempts, _stage_attempts_exhausted)
     from .views.document_attempts import _our_side_failed
     stale_ids, existing_live = _apply_tag_guard(app, doc, stale_ids, existing_live, staged=staged)
@@ -394,9 +394,12 @@ def judge(app, doc, *, staged, stale_ids, existing_live, after_lock_only=False):
     # isn't what we asked for") instead of repeating the original copy as if nothing arrived.
     # F4 rule (lead ruling, 2.1 review round 2): an unreadable card read late in an empty place (the sweep's
     # ``after_lock_only`` re-judge) is counted here, one try as an upload's; one read late with a keeper is judged in
-    # ``after_lock_read._judge_late_ic_after_lock`` and counts none. ``counts``: a card once only (F3), marked here.
-    if counts and (not marks or refile_lock.count_try_once(doc)):
+    # ``after_lock_read._judge_late_ic_after_lock`` and counts none. ``counts``: a card once only (F3), marked here,
+    # with its note in one transaction (TD-1150: a failed note leaves no mark).
+    if counts and not marks:
         _note_unresolved_attempts(app, doc, stale_ids, kept_previous)
+    elif counts:
+        _count_once_with(doc, lambda: _note_unresolved_attempts(app, doc, stale_ids, kept_previous))
     data = ApplicantDocumentSerializer(doc).data
     data['match_verdict'] = match_verdict
     # The STR keep-better guard fired: the previous (better) proof stays live; this upload is

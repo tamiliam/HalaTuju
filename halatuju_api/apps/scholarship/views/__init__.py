@@ -40,6 +40,7 @@ from .in_programme import (
     GraduationMessageView,
 )
 from .document_attempts import (
+    _count_once_with,
     _note_unresolved_attempts,
     _open_doc_request_items,
     _stage_attempts_exhausted,

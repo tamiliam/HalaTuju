@@ -70,7 +70,7 @@ def interview_schedule_payload(application, *, include_reviewer_busy=False):
         # bounded so a chatty thread can't bloat the payload.
         'messages': [
             {'text': m.text, 'created_at': m.created_at}
-            for m in application.interview_messages.order_by('-created_at')[:20][::-1]
+            for m in application.interview_messages.order_by('-created_at', '-id')[:20][::-1]
         ],
     }
     if include_reviewer_busy:
