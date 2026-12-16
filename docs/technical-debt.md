@@ -12503,7 +12503,7 @@ Numbered 2026-12-15 (was TD-NEW-pdfium-kill-booked-short).
 
 ## Raised 15 Dec 2026 - batch 11 (TD-NEW names, no number taken)
 
-### [TD-1125] A withdrawn interview time shows the generic error - Low
+### [TD-1125] A withdrawn interview time shows the generic error - Low - FIXED (2026-12-16)
 
 **Raised 15 Dec 2026 (TD-532 review, batch 11; not built).** When a student books a time that was
 withdrawn meanwhile (a fresh menu, a cancel or a release), the API answers `bad_slot`
@@ -12512,6 +12512,8 @@ withdrawn meanwhile (a fresh menu, a cancel or a release), the API answers `bad_
 again can never work. **Fix:** for `bad_slot`, say the time is no longer available and reload the
 times (the panel's own schedule fetch), with en, ms and ta words in a slice that is not in the first
 load of /scholarship/apply or /scholarship/application.
+
+    Done 2026-12-16 (batch 31, branch td/batch-31, not live): `InterviewBookingPanel.tsx` has a `bad_slot` branch that shows `documentsTab.interviewBooking.badSlot` ("That time is no longer available. Please pick another time.") and fetches the times again. Test "bad_slot shows the badSlot message and fetches the times again (TD-1125)" in `InterviewBookingPanel.test.tsx` fails without the branch. The key sits in the lazy documents slice, not the scholarship slice. ms and ta are first drafts, to be tagged in Sol once merged. Commit 2833963c6.
 
 ### [TD-1126] A reschedule whose Google move and fallback create both fail still says an invite was sent - Low
 
