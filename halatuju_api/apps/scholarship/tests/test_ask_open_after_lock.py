@@ -208,6 +208,35 @@ class TestEmbargoedDecline(AskOpenAfterLockBase):
         self.assertEqual(answers(), before)
         self.assertEqual(self._record(client, app, 'salary_slip', 'father', 'officer_1').status_code, 201)
 
+    def test_a_decline_before_the_interview_keeps_the_asked_paper_open(self):
+        """TD-1055 (case 1047): declined at Awaiting review, she is shown Awaiting review until the email goes.
+        Her open ask must keep a working upload for that paper and that person, as before the decline; the
+        rest stays shut and Remove stays shut, so nothing she does can touch the decided case."""
+        app, client = self._case('profile_complete')
+        self._ask(app, 'salary_slip', 'father')
+        old = ApplicantDocument.objects.create(application=app, doc_type='salary_slip', storage_path='old',
+                                               household_member='father', request_code='officer_1')
+        ScholarshipApplication.objects.filter(pk=app.pk).update(
+            status='rejected', pre_decline_status='profile_complete', pending_rejection_category='pre_interview')
+        app.refresh_from_db()
+        self.assertEqual(self._lock(client)['open_asks'],
+                         [{'doc_type': 'salary_slip', 'household_member': 'father', 'code': 'officer_1'}])
+        self.assertEqual(self._sign(client, 'salary_slip').status_code, 200)
+        self.assertLocked(self._sign(client, 'ic'))
+        self.assertLocked(self._record(client, app, 'salary_slip', 'mother'))
+        self.assertLocked(client.delete(f'{DOCS}{old.id}/'))
+        self.assertEqual(self._record(client, app, 'salary_slip', 'father', 'officer_1').status_code, 201)
+        app.refresh_from_db()
+        self.assertEqual((app.status, app.pending_rejection_category), ('rejected', 'pre_interview'))
+
+    def test_once_the_decline_email_has_gone_the_ask_opens_nothing(self):
+        app, client = self._case('profile_complete')
+        self._ask(app, 'salary_slip', 'father')
+        ScholarshipApplication.objects.filter(pk=app.pk).update(
+            status='rejected', pre_decline_status='profile_complete', pending_rejection_category='')
+        app.refresh_from_db()
+        self.assertEqual(open_asks(app), [])
+
     def test_a_decline_from_after_qc_stays_shut(self):
         app, client = self._case(outcome='recommend')
         self._ask(app, 'salary_slip', 'father')

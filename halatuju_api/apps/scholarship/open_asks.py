@@ -8,6 +8,11 @@ every upload is open anyway.
 """
 #: The raw stages where the interview may be over and QC has not decided.
 BEFORE_QC_DECIDES = ('interviewing', 'interviewed')
+#: The stages a held decline may come from and still keep its asked papers open until the email goes. Adds
+#: Awaiting review (a decline before the interview, `services/pre_interview.py`): she is shown that stage, where
+#: her ask had a working upload, so the door must not shut that day (TD-1055, case 1047). Not `shortlisted`:
+#: no ask is shown before Submit.
+HELD_DECLINE_FROM = ('profile_complete',) + BEFORE_QC_DECIDES
 #: Papers that belong to one person of the family. An ask for one that names nobody opens nothing: we could
 #: not tell whose paper came in.
 _ONE_PERSON_TYPES = frozenset({'parent_ic', 'salary_slip', 'epf', 'income_support_doc'})
@@ -15,9 +20,10 @@ _ONE_PERSON_TYPES = frozenset({'parent_ic', 'salary_slip', 'epf', 'income_suppor
 
 def _before_qc_decides(app):
     """A decline QC has accepted is hidden from the student until its email goes, so until then the answer is
-    the one for the stage she was declined from. A door that shut on that day would tell her."""
+    the one for the stage she was declined from. A door that shut on that day would tell her. Only the asked
+    paper opens (never Remove, never another type), and the case stays rejected."""
     if app.status == 'rejected' and app.pending_rejection_category:
-        return (app.pre_decline_status or 'interviewed') in BEFORE_QC_DECIDES
+        return (app.pre_decline_status or 'interviewed') in HELD_DECLINE_FROM
     return app.status in BEFORE_QC_DECIDES
 
 

@@ -692,7 +692,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1052** - The certificate's Father chip is not compared with the father's IC when the name has no marker - medium
 - ~~**TD-1053** - A birth certificate flagged as doubtful still supplies names for the parent link - medium~~ **Closed per the body (index refreshed 2026-12-16).**
 - **TD-1054** - The household size ask does not show who was counted (bug) - low
-- **TD-1055** - An ask stays open with no upload button after a decline (bug) - low
+- ~~**TD-1055** - An ask stays open with no upload button after a decline (bug) - low~~ **Closed per the body (index refreshed 2026-12-17).**
 - **TD-1056** - The words "Elder brother/sister" are still shown - low
 - **TD-1057** - One ask names two people and has a blank person tag - medium
 - **TD-1058** - Our PDF safety check refuses some IC PDFs - high
@@ -857,6 +857,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1243** - The admin NRIC check and the student-side age reading disagree on a current-year later date - low
 - **TD-1244** - A round code skips the round's own is_active check - low
 - **TD-1245** - A round code and a programme code are not checked to agree - low
+- **TD-1305** - During the email hold of a decline made before the interview, the Documents tab says the interview has started - low
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -12110,9 +12111,11 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 (Was TD-NEW-household-size-card-hides-who-was-counted.) **Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** Found from case 1047: the household size ask does not show who was counted.
 
-### [TD-1055] An ask stays open with no upload button after a decline (bug) - low
+### [TD-1055] An ask stays open with no upload button after a decline (bug) - low - FIXED 2026-12-17 (batch 50)
 
 (Was TD-NEW-ask-without-upload-button-after-decline.) **Raised 13 Dec 2026 (request #90 Sprint 3, Income card review).** Found from case 1047: after a decline an ask stays open with no upload button.
+
+**FIXED 2026-12-17 (batch 50, branch td/batch-50, not live).** Cause: case 1047 was declined before the interview (`services/pre_interview.py`), so while the decline email is held she is shown Awaiting review with her to-do card, but `querying_locked` reads the raw `rejected` and locks documents, and `open_asks._before_qc_decides` kept an asked paper open in the hold only for a decline from interviewing or interviewed (audit fix 2.1a). So the card showed no Upload, no "I don't have this" and no reason. Fix: `open_asks.HELD_DECLINE_FROM` adds profile_complete to the held stages, so during the hold the asked paper for that person uploads, as it did the day before. Only the asked paper opens: no Remove, no other type, and the case stays rejected (owner rule: a decline never opens a way to change a decided outcome). Once the email has gone, nothing opens. Tests: `test_ask_open_after_lock.py` `TestEmbargoedDecline` (`test_a_decline_before_the_interview_keeps_the_asked_paper_open`, `test_once_the_decline_email_has_gone_the_ask_opens_nothing`). The words shown in that window are TD-1305.
 
 ### [TD-1056] The words "Elder brother/sister" are still shown - low
 
@@ -13047,6 +13050,10 @@ Owner ruling the same day (`docs/decisions.md`, commit 46bb69f35): "confirm it a
 ### [TD-1245] A round code and a programme code are not checked to agree - Low
 
 **Raised 2026-12-16, from the batch 34 review; not fixed.** In `services/intake.py` (about lines 108-109), when both a round code and a `programme_code` are sent, the round code wins with no check that the round belongs to that programme. **Fix idea:** refuse a mismatch with 400, or ignore `programme_code` when a round code is given and say so; the lead chooses. *(A - S)*
+
+### [TD-1305] During the email hold of a decline made before the interview, the Documents tab says the interview has started - Low
+
+**Raised 2026-12-17, from batch 50 (TD-1055); not fixed; needs an owner word.** A case declined before the interview (`services/pre_interview.py`, `pre_decline_status` profile_complete) is shown Awaiting review until the decline email goes, but `querying_locked` reads the raw `rejected`, so the whole Documents tab locks with the words "Your interview stage has started", and the asked paper's hint (`documentsTab.actionCentre.lockedAskOpen`) says "The interview has started, but you can still send this paper." Both are wrong for her: no interview was held. Since TD-1055 the asked paper does upload; only the words are off. **Fix idea:** stage-neutral lock words for that window (new en text with ms/ta drafts), or have the hold lock answer exactly as the stage she is shown (profile_complete is not locked), which lets her change other papers on a decided case; the owner chooses. *(B - S)*
 
 ### [TD-NEW-batch37-dead-functions] Five functions nothing calls - Low - FIXED (2026-12-17)
 
