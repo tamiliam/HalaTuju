@@ -77,7 +77,11 @@ def earner_monthly_income(application, member):
 
     Job-list split, review round 1 (F1): a recently unemployed member's slip older than 12 months
     is missing paper (``freshness.slip_too_old_for_member``), so its pay is never his figure; the
-    EPF or a declared amount is read next, exactly as with no slip."""
+    EPF or a declared amount is read next, exactly as with no slip.
+
+    TD-1174 (b): a no-employer EPF of a retired or unable member (``family_earners.pension_epf_skipped``)
+    gives no figure, so he falls to a declared amount or unknown, never RM0."""
+    from ..family_earners import pension_epf_skipped
     from .freshness import slip_too_old_for_member
     for slip in _cluster_docs(application, member, 'salary_slip'):
         if slip_too_old_for_member(application, slip, member=member):
@@ -87,6 +91,8 @@ def earner_monthly_income(application, member):
         if amt:
             return _to_myr(amt, f, application), 'salary'   # SGD → MYR when the slip is Singaporean
     for epf in _cluster_docs(application, member, 'epf'):
+        if pension_epf_skipped(application, member, _doc_fields(epf)):
+            continue
         sal = epf_band_salary(_doc_fields(epf))     # TD-323: the floor, for the band figure only
         if sal is not None:
             return sal, 'epf_estimate'

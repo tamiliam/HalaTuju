@@ -52,7 +52,7 @@ WAYS = (WAY_SALARY_SLIP, WAY_EPF, WAY_DECLARED_LETTER)
 # payslip scored `not_*` keeps `not_salary`; any other flagged proof reads `suspect`. Inventing a
 # finer vocabulary here would put words on the officer's screen that no code can ever produce.
 REASON_NOT_SALARY = 'not_salary'                 # payslip slot: scored `not_*` (a MyKad, #47)
-REASON_NO_VALUE = 'no_value'                     # EPF: no monthly figure could be derived
+REASON_NO_VALUE = 'no_value'                     # EPF: no monthly figure (or a retiree's no-employer one, TD-1174 b)
 REASON_LETTER_UNREAD = 'letter_unread'           # support letter: student_verdict != 'ok' (V1 #2)
 REASON_NO_DECLARED_AMOUNT = 'no_declared_amount'  # letter read, but nothing was declared to back
 REASON_SUSPECT = 'suspect'                       # TD-410: flagged as possibly fake (`proof_flagged`)
@@ -204,7 +204,10 @@ def income_shown(application, member) -> IncomeShown:
     payslips = [d for d in usable_slips if d not in forms]
 
     epfs = list(ie._cluster_docs(application, member, 'epf'))
-    valued = [e for e in epfs if ie._epf_monthly_salary(ie._doc_fields(e)) is not None]
+    # TD-1174 (b): a retired or unable member's no-employer EPF has no figure for him (no_value).
+    from .family_earners import pension_epf_skipped
+    valued = [e for e in epfs if ie._epf_monthly_salary(ie._doc_fields(e)) is not None
+              and not pension_epf_skipped(application, member, ie._doc_fields(e))]
     readable_epfs = [e for e in valued if not proof_flagged(e, 'epf')]                # TD-410
     unusable += _unusable([e for e in epfs if e not in valued], 'epf', REASON_NO_VALUE)
     unusable += _unusable([e for e in valued if e not in readable_epfs], 'epf', REASON_SUSPECT)

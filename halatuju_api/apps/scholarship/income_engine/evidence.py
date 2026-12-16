@@ -15,6 +15,8 @@ Changed since the move, deliberately and once: `has_valid_str` now also asks WHO
 reads moved onto `genuineness.bands.stored_status`, so a malformed value reads as no signal.
 And on 2026-10-27 (TD-410, owner option A) an income proof flagged as possibly FAKE no longer shows
 income (`income_shown.proof_flagged`); an informal payslip still does, and EPF waits on TD-411.
+And on 2026-12-16 (TD-1174 b, owner ruling "pc1") a retired or unable member's no-employer EPF no
+longer shows his income (`_member_has_epf_value`, `family_earners.pension_epf_skipped`).
 """
 from __future__ import annotations
 
@@ -177,9 +179,13 @@ def _member_has_epf_value(application, member) -> bool:
     """A readable EPF statement tagged to *member* — a monthly-salary figure could be derived
     (including 0.0 for an all-zeros / lapsed account). It documents the member's income situation,
     so it counts as income evidence for the gate (owner 2026-07-25). TD-410's `proof_flagged` is read
-    here but exempts EPF until TD-411 (the scorer's not_epf on a recognised statement)."""
+    here but exempts EPF until TD-411 (the scorer's not_epf on a recognised statement).
+    TD-1174 (b): a no-employer EPF of a retired or unable member (``family_earners.pension_epf_skipped``)
+    has no figure for him, as in ``earner_monthly_income`` and ``income_shown``."""
+    from ..family_earners import pension_epf_skipped
     from ..income_shown import proof_flagged
     return any(_epf_monthly_salary(_doc_fields(e)) is not None and not proof_flagged(e, 'epf')
+               and not pension_epf_skipped(application, member, _doc_fields(e))
                for e in _cluster_docs(application, member, 'epf'))
 
 

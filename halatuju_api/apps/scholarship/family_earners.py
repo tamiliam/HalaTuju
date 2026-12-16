@@ -321,10 +321,7 @@ def pension_sum_roles(app, members):
     Off the salary route a role whose reading would take an untagged paper (no named earner, or the named
     earner himself: ``identity_checks._cluster_docs``) is left out, so a blank-tagged slip is never his.
     A new case or a draft has no ``kept_as_live`` role, so it reads exactly as before."""
-    from .family import DECIDED_STATUSES
-    status = getattr(app, 'status', None)
-    if (_DERIVATION_OFF.get() or earners_frozen(app) or getattr(app, 'profile_completed_at', None) is None
-            or not isinstance(status, str) or not status or status in DECIDED_STATUSES):
+    if not _pension_rule_reads(app):
         return []
     kept = kept_as_live(app) - set(members or ())
     earner = _stripped(getattr(app, 'income_earner', ''))
@@ -335,6 +332,43 @@ def pension_sum_roles(app, members):
     from .document_snapshot import tagged_members
     slips = set(tagged_members(app, ('salary_slip',)))
     return [role for role in EARNER_ROLES if role in kept and role in slips]
+
+
+def _pension_rule_reads(app):
+    """True where owner ruling "pc1" (TD-1174) moves the income figures: a case submitted
+    (``profile_completed_at`` set), not decided, its list not frozen, outside ``derivation_off``."""
+    from .family import DECIDED_STATUSES
+    status = getattr(app, 'status', None)
+    return not (_DERIVATION_OFF.get() or earners_frozen(app) or getattr(app, 'profile_completed_at', None) is None
+                or not isinstance(status, str) or not status or status in DECIDED_STATUSES)
+
+
+#: The jobs whose income is a pension or an allowance (job-list split, owner 9 Dec 2026).
+_PENSION_JOBS = frozenset({PENSION_OCCUPATION, 'unable_allowance'})
+
+
+def pension_epf_skipped(app, member, fields):
+    """TD-1174 (b), the old TD-959, owner ruling "pc1" (16 Dec 2026): True when ``fields`` (an EPF statement
+    read) shows no employer ("No. Majikan 000000000", ``salary_figures.epf_no_employer``) and ``member`` is
+    retired or unable to work, so the statement says nothing of his pension or allowance. Such a member is
+    one whose every roster job (``family._roster_occupations``) is ``retired_pension`` or ``unable_allowance``,
+    or, on a case first sent before the cut-off (``submitted_before_cut_off``), a plain ``retired`` or
+    ``unable`` (``family.BENEFIT_OCC``: there the old job words read "Retired / pensioner"). Then the EPF
+    gives him no income figure (``amounts.earner_monthly_income``) and shows no income
+    (``income_shown``, ``evidence._member_has_epf_value``): he falls to a declared amount or unknown, and
+    his pension statement is asked for. False everywhere ``_pension_rule_reads`` is False, so a draft, a
+    case not yet submitted, a decided or frozen case and ``derivation_off`` read exactly as before. A
+    no-employer EPF still reads RM0 for every other job, ``unemployed_recent`` included."""
+    from .income_engine.salary_figures import epf_no_employer
+    if not epf_no_employer(fields or {}) or not _pension_rule_reads(app):
+        return False
+    from .family import BENEFIT_OCC, _roster_occupations
+    try:
+        codes = _roster_occupations(app, _stripped(member)) if _stripped(member) else None
+    except (AttributeError, TypeError):        # a junk roster entry reads as before (``freshness``)
+        return False
+    jobs = _PENSION_JOBS | (BENEFIT_OCC if submitted_before_cut_off(app) else frozenset())
+    return bool(codes) and all(code in jobs for code in codes)
 
 
 def _old_case_with_benefit(app):
