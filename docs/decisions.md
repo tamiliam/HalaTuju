@@ -57,6 +57,18 @@
 - **Words.** Reviewer's red chip: "The system could not accept this as the student's birth certificate." The officer's item says the student has not been asked and that the officer can ask while the case is Awaiting review or Interviewing. The student's coach asks for their own birth certificate, or the guardianship letter, with the whole page in the photo.
 - Follow-ups are the six TD-NEW entries of 15 Dec in `docs/technical-debt.md`.
 
+## 2026-12-16 - A pension counts as income, like a payslip (owner ruling "pc1")
+
+Question put to the owner at audit part 2.0: the #117 entry (14 Jul, below) keeps a pension as evidence and does not add its amount into income per person; the key document `halatuju_api/docs/card-points-system.html` line 461 says "A retiree's pension statement counts as a payslip". Which one holds? The owner's answer on 16 Dec 2026: "pc1".
+
+- **A pension counts as income, like a payslip.** A retired parent's pension statement is formal income for that earner: its monthly amount is added into income per person, and it can carry Check 1 as a complete formal salary for one earner (route 2). The key document line 461 stands unchanged.
+- **#117 is overruled on this point.** Its "the amount is not fed into income per person" no longer holds. Its ask-first step (ask whether there is a pension, then ask for the statement) stays.
+- **TD-959 goes with it.** An EPF statement with no employer says nothing about a pension, so it must not make a retiree's income known as RM0.
+- **What the code does on 16 Dec.** New cases already follow the ruling: since the job-list split (9 Dec), "Retired, gets a pension" is a normal earner and the statement sits in the payslip slot. Two gaps are logged as TD-1174, not built:
+  - on an old case, the pension of a retired parent whom the stored ticks leave out is kept but not summed;
+  - the TD-959 no-employer EPF.
+- **Read-only count of 16 Dec.** No awarded or recommended case changes band. Nothing changes for an awarded student without the owner's yes (audit plan, part 2.0).
+
 ## 2026-12-15 - Debt batch 8: four accepted limits, three kept open (owner ruling)
 
 Question put to the owner, word for word: "A: Accept 4 (TD-96, 215, 225 and 857). Keep TD-523, 647 and 888 open. This is my pick." / "B: Send me the other numbers that you want to keep open." The owner's answer on 15 Dec 2026: "a".
@@ -78,7 +90,7 @@ Given by the owner on 14 Dec 2026. Words in quotation marks are the owner's own;
   - An EPF average that does not fit the last contribution is not counted (case 95 then has no readable income on file).
   - The read-only count of 14 Dec, salary route only: 57 cases hold such a paper, 43 can be read, 14 cannot, and 6 would go over the limit (95 awarded; 789 interviewed; 247, 433, 1028 and 1047 rejected). For 789 the brother lives away, so he must not count.
   - Before anything changes for an awarded student, the lead shows the owner.
-  - **Still open, not ruled:** "The pension is ask-and-evidence, NOT re-band" (2026-07-14, below) and `halatuju_api/docs/card-points-system.html` ("A retiree's pension statement counts as a payslip") disagree. It is settled before the build (TD-1079, part 2.0).
+  - **Ruled 16 Dec 2026 (owner, "pc1"):** a pension counts as income, like a payslip. `halatuju_api/docs/card-points-system.html` ("A retiree's pension statement counts as a payslip") stands; "The pension is ask-and-evidence, NOT re-band" (2026-07-14, below) is overruled on that point. See "2026-12-16 - A pension counts as income, like a payslip" above (TD-1079).
 - **Accept groups = A.** 48 register items are closed as accepted, with their notes kept: lessons about how we work (they become workflow notes), readers that are built but switched off, bounded probes on made-up files, wishes (moved to `docs/roadmap.md`), known limits (one line each at the end of `docs/technical-debt.md`) and tiny speed or tidy points.
 - **The open list above 150 = A.** Allowed until the next monthly audit, which must show fewer than 450. Owner: "We will set one session dedicated to fixing items until the number comes down to 150." The ceiling of 2026-11-16 stays 150 and the code-health check stays red until the list is there.
 - **The repair share of 61% = A.** Carried to the next audit under TD-385.
@@ -15265,6 +15277,8 @@ the income FACT, "P3" — stays deferred and re-banding-gated; no live case curr
 **Revisit if:** a "declared vs confirmed pathway" distinction is needed for a new surface — then a real declared field earns its migration.
 
 ## The pension is ask-and-evidence, NOT re-band — #117, 2026-07-14
+> **OVERRULED in part, 2026-12-16 (owner ruling "pc1"):** the line "the amount is not fed into income per person" no longer holds. A pension counts as income, like a payslip. See "2026-12-16 - A pension counts as income, like a payslip". The ask-first step below stays.
+
 **Decision:** A retired/unable parent's pension is surfaced by asking (a clarify) and, on a "yes", requesting the statement — but the amount is **not** fed into `income_per_capita` / the band this sprint.
 **Alternatives considered:** Read the pension figure and re-run the means test immediately (re-band the cohort).
 **Rationale:** Owner's call — get auditable evidence on file first; re-banding off a self-declared figure with no document is exactly the understatement/overstatement risk the check exists to avoid. Feeding a *documented* pension into the per-capita figure is a clean, separate follow-up once statements exist.

@@ -13,6 +13,10 @@ All notable changes to this project will be documented in this file.
 - fix: TD-1150 (part done) in `_note_unresolved_attempts` the our-side check now runs inside its try/except, so a database error there after `count_try_once` is logged by the note and the read finishes instead of failing back to the queue. Test `test_a_database_error_in_the_notes_own_check_after_the_mark_is_kept_inside_the_note`. Still open: the mark and the note are written apart.
 - fix: TD-1149 follow-up: the sweep logs under the package logger ('apps.scholarship.services', as the logger-name guard requires) and its test uses an agreed fake IC (birth date 030303). Also logged TD-1173 (not fixed).
 
+### Audit fix part 2.0 (2026-12-16, branch docs/audit-s2-pension, docs only)
+
+- docs: owner ruling "pc1" - a pension counts as income, like a payslip (decisions.md; #117 overruled in part); TD-1079 fixed as a doc ruling; TD-959 closed and merged into the new TD-1174 (old-case pension sum + no-employer EPF reads RM0); no engine change yet, no awarded or recommended case moves band.
+
 ### Audit fix part 2.8 (2026-12-16, branch fix/audit-s2-submit-reason, not live; web)
 
 - TD-1041: a refused Submit now says why. The server already sends `code` in the body (`round_finished`, `incomplete_profile`); the web reads it from `bodyCode` through the new `src/lib/confirmRefusal.ts` and shows `scholarship.nextSteps.confirmRoundFinished` or `confirmIncomplete`; any other failure keeps the general `confirmError`. No API change. ms and ta are first drafts, to be tagged in Sol (sol_tag --new once merged).
