@@ -474,10 +474,10 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-713** - PDF gate: known gaps left by OCR-12's one-object-per-number rule - medium
 - **TD-723** - Tests: the multi-page PDF libs smoke test reads empty text under a full parallel run on the Windows venv - low
 - **TD-724** - The sponsor Emails and Terms tabs still show only to editors on the web - low
-- **TD-725** - The credit sign request's `expected_status` is optional on the server - low
+- ~~**TD-725** - The credit sign request's `expected_status` is optional on the server - low~~ **Closed per the body (index refreshed 2026-12-17).**
 - **TD-726** - A credit does not store who recorded it as a seat, only the signer's email - low
 - **TD-727** - Two staff rows for one person can sign two steps of one credit - low
-- **TD-728** - Editing a run's item and cancelling a run do not lock the actor's row first - low
+- ~~**TD-728** - Editing a run's item and cancelling a run do not lock the actor's row first - low~~ **Closed per the body (index refreshed 2026-12-17).**
 - **TD-729** - A person who edits a signed run and did not build it can approve it - low
 - ~~**TD-730** - Re-verify IC card shows a button a QC holder without write cannot use - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - **TD-731** - Membership first: reviewer and mentor paths still count an invitee who has not signed in - medium
@@ -662,7 +662,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1021** - With two live STRs, or two live payslips, of one person, only the newest is scored - low
 - **TD-1022** - A payslip figure printed as "-RM1,000" is read as RM1,000 - low
 - **TD-1023** - A support letter that says "month" or "bulan" with no "per" or "se-" gives no monthly amount - low
-- **TD-1024** - A minor's consent takes the first readable family IC, so a brother can sign as the father - low
+- **TD-1024** - A minor's consent takes the first readable family IC, so a brother can sign as the father - low **Part fixed 2026-12-17 (batch 38): the sibling pick. Open: no comparison when no parent IC is read.**
 - **TD-1025** - A RM9,000 payslip tagged father is not scored when the story says the father does not work - medium-high
 - **TD-1026** - An approved STR in a stranger's name can lift a card from Can't verify to Probable - low
 - **TD-1027** - An approved STR with no printed year can be Certain and still leave an open `str_not_current` item - low
@@ -857,6 +857,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1243** - The admin NRIC check and the student-side age reading disagree on a current-year later date - low
 - ~~**TD-1244** - A round code skips the round's own is_active check - low~~ **Closed per the body (index refreshed 2026-12-17).**
 - ~~**TD-1245** - A round code and a programme code are not checked to agree - low~~ **Closed per the body (index refreshed 2026-12-17).**
+- **TD-1246** - A future-dated spending export: its stored rows are never judged later, the summary does not list it, and it alerts every night - low
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -10036,13 +10037,15 @@ lets Sponsors: view read the sponsor terms and sponsor emails, and the server no
 read-only view of each tab adds JS to the sponsor route and the sprint added none. **Fix:** serve a `can_read` / `can_edit`
 pair for each tab and draw a read-only view for a reader, inside the route's budget. *(A - S)*
 
-### [TD-725] The credit sign request's `expected_status` is optional on the server - low
+### [TD-725] The credit sign request's `expected_status` is optional on the server - low - FIXED (2026-12-17)
 
 **Raised 2026-11-24 by the sprint M4b review round 1 (laptop session).**
 `sign_admin_credit` refuses `stale` (409) only when the request names the status it saw; without it the old race
 remains (a second holder's check that waited on the lock confirms instead). Optional so an older web image keeps
 signing during the rollout. **Fix:** once the web that sends it is live, make `expected_status` required (400
 when missing), with a test. *(A - S)*
+
+    Done 2026-12-17 (batch 38, branch td/batch-38, not live): views_admin/credits.py AdminWalletCreditSignView refuses a sign with no expected_status, or an empty one, with 400 and the existing code stale (the page's words: "This credit moved on while you were signing. Reload and check again."), after the permission gate and the not-found lookup. sign_admin_credit is unchanged (its signature stays pinned in a38_money_goldens.json). The web sends it on every sign (signSponsorCredit takes it as a required argument; page.tsx passes c.status; page.test.tsx pins it). Tests: test_credit_endpoints.py TestTD725TheDrawnStatusIsRequired (5); fail-without: 3 fail on the old code. Other sign calls in the tests now send the status they read. Commit 5a36f8bab.
 
 ### [TD-726] A credit does not store who recorded it as a seat, only the signer's email - low
 
@@ -10069,7 +10072,7 @@ should a read net pay figure (from the field reader) stop the "no payslip fields
 informal slip, suspect) the way the statutory deductions now do? If yes: a salary_doc bump and a re-score from stored
 fields, like `rescore_salary_statutory`. *(A - S)*
 
-### [TD-728] Editing a run's item and cancelling a run do not lock the actor's row first - low
+### [TD-728] Editing a run's item and cancelling a run do not lock the actor's row first - low - FIXED (2026-12-17)
 
 **Raised 2026-11-19 by the sprint M4a review (nit; laptop session, number placeholder until the desk numbers it).**
 TD-605's `payments_chain.lock_actor` (lock the actor's row, re-read the key, then the run) runs in
@@ -10077,6 +10080,8 @@ TD-605's `payments_chain.lock_actor` (lock the actor's row, re-read the key, the
 taken from someone while their edit or cancel is in flight is not seen by that request. Low: an edit reverts the run to
 draft and clears its signatures, and a cancel only withdraws. **Fix:** call `lock_actor` first in both, as `create_run`
 does, with a test like `test_m4a_maker_checker.TD605TheActorsRowFirst`. *(A - S)*
+
+    Done 2026-12-17 (batch 38, branch td/batch-38, not live): payments.set_item and payments_chain.cancel call the new payments_chain.lock_preparer(actor, run), which locks and re-reads the actor's PartnerAdmin row (lock_actor, TD-605) before the run, then checks may_prepare and the organisation (PaymentsError wrong_role). The views pass the caller; the on-hold sweep (no actor) checks nothing, as before. Tests: test_td728_edit_cancel_lock_actor.py. Commit 23afd9247.
 
 ### [TD-729] A person who edits a signed run and did not build it can approve it - low
 
@@ -10841,6 +10846,8 @@ Sol's Malay and Tamil read. *(C - S)*
     Note 2026-12-16 (batch 34): dropped from batch 34. Capping the window end at min(...) would break test_a_newer_export_with_a_CUT_SHORT_tail_names_the_rows_after_it, which pins on purpose that a cut-short file names the rows after it; dates alone cannot tell an old-period re-export from a cut-short file. Lead ruling 2026-12-16: a later batch caps the window end at today only. That fixes the far-future typo case (for example a 2062 date) and keeps the existing tests.
 
     Done 2026-12-17 (batch 35, branch td/batch-35, not live): spending_coverage._exports caps the judged window end at today, as ruled: min(max(last row date, file date), today) - 1 day. Today itself is not judged, as an export's own date is not. Nothing else changed; test_a_newer_export_with_a_CUT_SHORT_tail_names_the_rows_after_it and the other spending tests are green. Three new tests in test_spending_coverage_window.py; fail-without: 2 fail on the old code (test_a_FAR_FUTURE_file_year_judges_no_row_of_today_or_later, test_the_check_itself_caps_at_today). Commit cdc47a77e. Not covered by this ruling: a far-future file still counts as newer than every real export, so in a run that reads it next to real files it still judges every held row from its last row date to yesterday; and the old-period re-export case (1) is unchanged.
+
+    Done 2026-12-17 (batch 38, branch td/batch-38, not live), the batch-35 limit: lead ruling, a file whose file-name date is later than today has no known true date, so it is not newer than anything. It judges no held row and names nothing; the run reports it under a new finding, NOT CHECKED FOR MISSING ROWS (future-dated file), which raises the existing alert email (IngestReport.coverage_future). Its ids still count as present. The batch-35 cap at today stays. Tests: test_spending_coverage_window.py (5; 4 fail on the old code). Commit 0c4a4f07b. Still open: the old-period re-export case (1), and the follow-ups in TD-1246.
 
 ### [TD-802] A "close" name read would reach the student, not only reviewers - medium - **FIXED (2026-12-01, chip-fu-api)**
 
@@ -11961,6 +11968,8 @@ Corpus (pdfium only): before, 4 refusals over 3 documents (3754 stored twice, 76
 
 (Was TD-NEW-minor-consent-first-parent-ic.) **Raised 2026-12-13 (request #90 Sprint 3, Opus review round 2; not fixed, freeze).** `views/consent.py` picks `parent_ic` with `next(...)` over an unordered list. The slot of a brother or sister is also a `parent_ic`. Older than the sprint. 37 live family ICs are tagged brother or sister. The same view also makes no comparison at all when no parent IC has been read yet, or when its read failed, so the consent goes through unchecked. Live check 2026-12-13: all 36 active guardian consents match the number on the parent IC on file, so nobody is hit.
 
+    Part fixed 2026-12-17 (batch 38, branch td/batch-38, not live): the pick was not unordered; it took the first readable parent_ic in the model's order (SNAPSHOT_ORDER, newest upload first), so a newer brother's or sister's IC won. views/consent.py _consent_parent_ic (GET and POST) now skips a sibling-tagged IC while any other readable parent IC is on file; otherwise the order is unchanged. With only a sibling's IC on file it is still read (skipping it would leave nothing to compare). No new words. Tests: test_td1024_consent_parent_ic_pick.py (6; all fail on the old code, 3 on behaviour: the brother signed as the father, the real father was refused, the page showed the brother's IC). Commit 9045fc38c. Still open: no comparison when no parent IC has been read or its read failed. Owner question raised: a brother or sister who is the real guardian, while a parent's IC is also on file, is now held against the parent's IC and refused (before, only when the parent's was the newer upload); matching the typed relationship to the IC's household_member would fix that and is a new rule. bursary.py guarantor_identity_check uses the same newest-first pick and was not changed.
+
 ### [TD-1025] A RM9,000 payslip tagged father is not scored when the story says the father does not work - medium-high
 
 **Severity changed 2026-12-14 (monthly audit 14): low ("rare") to medium-high. Papers on file on 14 Dec, salary route only, count by case stage: 57 cases hold such a paper, 43 readable, 6 would go over the limit (95 awarded, 789 interviewed, 247, 433, 1028 and 1047 rejected), 14 unreadable. The older 12/14/13 counts most likely included STR cases; the salary-route figures are awarded 2, recommended 6, interviewed 5. Owner ruling (Q5, A): after Submit count it, flag it on the Income card, ask the student to confirm or correct; salary route only; before Submit one good earner still carries the card. Count only when the student filled in the new family list; old cases with an empty list get the flag only (253 432 459 466 532 649 658 668 760 768 789 821 980 1078 1195 have an empty list and a sibling tick or paper). A sibling who lives outside the home does not count (case 789). Case 95: the EPF average does not fit the last contribution, so the build must not count it. Before anything changes for an awarded student, the lead shows the owner. Open point before the build: see TD-1079.**
@@ -13047,6 +13056,10 @@ Owner ruling the same day (`docs/decisions.md`, commit 46bb69f35): "confirm it a
 **Raised 2026-12-16, from the batch 34 review; not fixed.** In `services/intake.py` (about lines 108-109), when both a round code and a `programme_code` are sent, the round code wins with no check that the round belongs to that programme. **Fix idea:** refuse a mismatch with 400, or ignore `programme_code` when a round code is given and say so; the lead chooses. *(A - S)*
 
     Done 2026-12-17 (batch 35, branch td/batch-35, not live). Lead ruling: 400. views/applications.py (_round_and_programme_disagree) answers 400 cohort_programme_mismatch, nothing written, when both codes are sent and the round is not under that programme. A retired alias of the round's own programme agrees (resolve_programme_by_code); an unknown programme code, or a round with no programme, does not. A round code alone or a programme code alone is unchanged; the resolver is unchanged (test_an_explicit_cohort_code_still_wins_over_the_programme still pins it). The web apply page sends only programme_code. Tests in test_apply_round_code_checks.py; fail-without: 3 fail on the old code (another programme, unknown code, round with no programme). Commit 0ffc2e92f.
+
+### [TD-1246] A future-dated spending export: its stored rows are never judged later, the summary does not list it, and it alerts every night - Low
+
+**Raised 2026-12-17, from the batch 38 TD-801 build; not fixed.** Since batch 38 (TD-801) a spending export whose file-name date is later than today judges nothing and is reported "not checked" (`IngestReport.coverage_future`). Three follow-ups: (1) the rows the import stores from such a file are never judged later either, because no later run reads them as part of a judged export; (2) `spend_summary.file_summary` does not list `coverage_unchecked`, `coverage_future` or `missing_from_newer`, so the summary a person reads does not say a file was skipped; (3) the file is read again every night (no state, ruling C, see TD-800), so the same "future-dated file" alert goes out every night until someone renames it. No data harm: the check only reads. **Fix idea:** list the three in `file_summary`; for (3) see TD-800; for (1) judge the stored rows once the file's date has passed, or ask the owner. *(A - S)*
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 

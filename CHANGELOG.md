@@ -22,6 +22,15 @@ All notable changes to this project will be documented in this file.
 - fix: TD-1149 follow-up: the sweep logs under the package logger ('apps.scholarship.services', as the logger-name guard requires) and its test uses an agreed fake IC (birth date 030303). Also logged TD-1175 (not fixed).
 - docs: TD-1174 index pointer added (main's pension entry had none); new TD-1176 (Low): test_messages_in_schedule_payload failed once in the full suite on 562b36349 and passed alone, likely a same-timestamp order with no tiebreak (not fixed).
 
+### Batch 38 (2026-12-17, branch td/batch-38, not live)
+
+- TD-801: A spending export whose file-name date is later than today (for example 2062 for 2026) no longer judges any held row. The run reports it as "not checked for missing rows (future-dated file)", which sends the existing alert email so someone fixes the file name.
+- TD-728: Editing a payment run's item and cancelling a run now lock and re-read the caller's staff row first, so a Prepare permission taken away, a switched-off account or a move to another organisation in flight is seen (refused as wrong_role).
+- TD-725: Signing a wallet credit without saying which step the page showed is refused (400, code stale; the page already words it "This credit moved on while you were signing. Reload and check again."). The staff page always sends it, so staff see no change.
+- TD-1024 (part): A minor's consent is no longer checked against a brother's or sister's IC while a parent's IC is on file. Before, when the sibling's IC was the newer upload, the brother could sign as the father with his own details and the real parent was refused. No new words. Still open: no check when no parent IC has been read.
+- New: TD-1246 (Low), follow-ups to TD-801 (rows from a future-dated file are never judged later; the file summary does not list skipped files; the alert repeats nightly until the file is renamed).
+- Tests: test_spending_coverage_window.py (5), test_td728_edit_cancel_lock_actor.py (11), test_credit_endpoints.py TestTD725TheDrawnStatusIsRequired (5), test_td1024_consent_parent_ic_pick.py (6).
+
 ### Batch 35 (2026-12-17, branch td/batch-35, not live)
 
 - TD-1244: Applying with a round's code is refused as closed (409 applications_closed) when the round itself is switched off, as the default path already does.
