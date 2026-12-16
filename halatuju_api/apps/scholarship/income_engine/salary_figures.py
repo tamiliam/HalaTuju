@@ -49,6 +49,24 @@ _NET_OVER_GROSS_TOL = 1.02
 _SLIP_MONTHLY_MIN = 100.0
 _SLIP_MONTHLY_MAX = 20000.0
 
+# Audit 14 part 2.5 (TD-1080, owner Q5 of 14 Dec 2026): an EPF AVERAGE that does not fit the
+# statement's last month ("monthly_contribution") is not counted. `_epf_monthly_salary` gives None,
+# the same "cannot read the amount" as a table we could not read; no amount is guessed in its place.
+# Limits, both on (average per month) / (last month):
+#   * above 3: three times covers a last month that is a part month (about 2x), a job moved to lower
+#     pay, an AI read that gives the member share as the last month (about 2.2x), and the two
+#     together; 2x would refuse those real statements. A total of 4 to 12 months put in the average
+#     field reads 4x to 12x and is refused. A GAP (review r1): a total of 2 or 3 months reads 2x to
+#     3x and still passes, as this limit cannot tell it from a part month or a member-share last
+#     month; only the one-month rule below catches it, and only when one month is counted.
+#   * below 1/5: a last month that carries a bonus (3 months' bonus on 12 months reads 0.31) must
+#     still read; a dropped digit (0.1) does not.
+_EPF_AVG_OVER_LAST_MAX = 3.0
+_EPF_AVG_UNDER_LAST_MIN = 0.2
+# The sum rules below allow RM1.00 or 2%, whichever is larger, for rounding and a misread sen.
+_EPF_FIT_TOL_RM = 1.0
+_EPF_FIT_TOL_SHARE = 0.02
+
 
 def _plausible_monthly(amount):
     """True when a payslip's monthly figure is inside the plausibility window (or is 0/None, which
@@ -160,6 +178,67 @@ def slip_figure_refused(f):
     return bool(read) and not _salary_monthly_amount(f)
 
 
+def _months_read(f):
+    """``months_counted`` as a whole number, or None when it is blank or holds no digit."""
+    digits = re.sub(r'\D', '', str(f.get('months_counted') or ''))
+    return int(digits) if digits else None
+
+
+def _epf_average(f):
+    """``(average contribution a month, exact)`` that `_epf_monthly_salary` reads, or None.
+
+    Both split totals: (Majikan + Ahli) / months, exact. One total alone: that share grossed up at its
+    statutory rate (an estimate, so the ratio limits only). No split: the old average field, exact.
+    The months are read as `_epf_monthly_salary` reads them (blank or 0 counts as 1) for the split."""
+    er = _parse_rm(f.get('employer_contribution_total'))
+    ee = _parse_rm(f.get('employee_contribution_total'))
+    n = _months_read(f) or 1
+    if er and ee:
+        return (er + ee) / n, True
+    if er or ee:
+        return (er / 0.13 if er else ee / 0.11) * _EPF_CONTRIB_RATE / n, False
+    avg = _parse_rm(f.get('avg_monthly_contribution'))
+    return (avg, True) if avg is not None else None
+
+
+def epf_average_fits(f):
+    """Audit 14 part 2.5 (TD-1080): does the statement's AVERAGE contribution fit its LAST month?
+
+    False (the average is not counted) when:
+      * the old average field is above zero over ``months_counted`` 0 (an average over no month);
+      * one month is counted (or none is given, beside split totals) and the last month is neither
+        the average nor, beside split totals, one share alone;
+      * average x months is less than the last month (the months shown cannot hold the last one);
+      * the average is more than `_EPF_AVG_OVER_LAST_MAX` times, or under `_EPF_AVG_UNDER_LAST_MIN`
+        of, the last month; a last month of RM0.00 under a positive average is "more than".
+    True when there is nothing to compare: no average, or no last month (``monthly_contribution``
+    blank), so a statement read without its last month keeps its figure as before."""
+    got = _epf_average(f)
+    if got is None or got[0] <= 0:
+        return True
+    avg, exact = got
+    shares = [s for s in (_parse_rm(f.get('employer_contribution_total')),
+                          _parse_rm(f.get('employee_contribution_total'))) if s]
+    split = bool(shares)
+    months = _months_read(f)
+    if not split and months == 0:
+        return False
+    last = _parse_rm(f.get('monthly_contribution'))
+    if last is None:
+        return True
+    if last <= 0:
+        return False
+    tol = max(_EPF_FIT_TOL_RM, last * _EPF_FIT_TOL_SHARE)
+    n = (months or 1) if split else months
+    # One month: the last month is that month (both shares) or, as an AI read sometimes gives it, one
+    # share alone (review r1: the member share as the last month must not be refused here either).
+    if exact and n == 1 and all(abs(x - last) > tol for x in (avg, *shares)):
+        return False
+    if exact and n and avg * n < last - tol:
+        return False
+    return _EPF_AVG_UNDER_LAST_MIN <= avg / last <= _EPF_AVG_OVER_LAST_MAX
+
+
 def _epf_monthly_salary(f):
     """Estimate MONTHLY salary from an EPF statement (TD-123 contract). Returns a float
     (0.0 = unemployed), or None when nothing usable. UNWINDOWED (TD-323 review F1): the band reads
@@ -173,9 +252,12 @@ def _epf_monthly_salary(f):
       employer share drops to 12% so the employer-via-13% term under-states, while the
       employee-via-11% term stays exact — ``max()`` selects it.
     - **Legacy fallback** (records extracted before the split totals existed): the old combined
-      ``avg_monthly_contribution`` / ``monthly_contribution`` ÷ 0.24."""
+      ``avg_monthly_contribution`` / ``monthly_contribution`` ÷ 0.24.
+    - **Audit 14 part 2.5:** None when the average does not fit the last month (`epf_average_fits`)."""
     if epf_no_employer(f):
         return 0.0
+    if not epf_average_fits(f):
+        return None                       # audit 14 part 2.5: an average that does not fit
     try:
         n = int(re.sub(r'\D', '', str(f.get('months_counted') or '')) or 0) or 1
     except ValueError:

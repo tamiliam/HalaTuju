@@ -438,6 +438,9 @@ def _parse_epf(text: str) -> Optional[dict]:
     # The CONTRIBUTION signal: average the months shown (steadier than one row), and
     # distinguish a GENUINE zero ("Tiada Transaksi" / no current contributions — a real
     # 'no formal salary' signal) from an UNREADABLE table (couldn't parse → 'unknown').
+    # Audit 14 part 2.5: whether this average FITS the last month is judged when it is used
+    # (`income_engine.salary_figures.epf_average_fits`), so stored reads are judged too; the
+    # figures stored here stay what the table printed.
     amts = _caruman_amounts(text)
     positives = [a for a in amts if a > 0]
     if positives:
