@@ -4,13 +4,45 @@
 It replaces `docs/plans/2026-12-11-gopal-coach-plan.md`. Every item of that plan is placed in a phase below (see "Where the old plan went").
 Owner rulings it rests on: `docs/decisions.md`, 15 Dec 2026 (1A, 2A), 16 Dec 2026 (1b, 2A, the role), 14 Dec 2026 (two STR rules) and 13 Dec 2026 (three income options).
 Workflow followed: `Settings/_workflows/implementation-planning.md`.
-Changed by the untangle roadmap (`docs/plans/2026-12-16-untangle-roadmap.md`, approved 16 Dec 2026, section 7): Gopal reads the shared problem list (`doc_problems`); G1b waits for untangle F2a, G2a and G2b for F2b. Each change is marked "Untangle" below.
+Changed by the untangle roadmap (`docs/plans/2026-12-16-untangle-roadmap.md`, approved 16 Dec 2026, section 7): Gopal reads the shared problem list (`doc_problems`); GOP-02 waits for untangle UNT-05, GOP-03 and GOP-04 for UNT-06. Each change is marked "Untangle" below.
 
-**The owner approves this roadmap before G1 starts.** G0 is owner work on words and tables; it has no code.
+**The owner approves this roadmap before GOP-01 starts.** GOP-00 is owner work on words and tables; it has no code.
 The big change in round 1: **the AI returns ids only** (section 3a). Every word the student reads is written in advance on the slot card.
 The big change in round 2: **an AI look runs once per upload in a background job and is kept in a table**, never on a page view, under a daily ceiling (section 8.2); the sample notice (H9) stays as it is (section 9).
 
 ---
+
+## Sprint IDs (standard of 17 Dec 2026)
+
+Sprint IDs follow the Sprint naming standard (`Settings/_workflows/implementation-planning.md`). Plan code: `GOP`. GOP-00 is an owner step with no code; GOP-01 to GOP-07 are the 7 build sprints.
+
+### Status
+
+| ID | Goal | Status | Commit |
+|---|---|---|---|
+| GOP-00 | Slot cards and the role charter (owner step, no code) | planned |  |
+| GOP-01 | Engine, tables, card route, help-view branch (dark: no slot live) | planned |  |
+| GOP-02 | IC and parent IC card, the MyKad kind rule, purge, web (first live slot) | planned |  |
+| GOP-03 | STR | planned |  |
+| GOP-04 | salary_slip, epf, income_support_doc, birth_certificate, guardianship_letter, income cluster | planned |  |
+| GOP-05 | water_bill, electricity_bill, bank_statement, photo, statement_of_intent, reference_letter, other | planned |  |
+| GOP-06 | Academic slots: results_slip, higher_results, semester_result, school_leaving_cert, offer_letter | planned |  |
+| GOP-07 | The teach loop | planned |  |
+
+### Old to new names
+
+Records written before 17 Dec 2026 (decisions.md, technical-debt.md, CHANGELOG) use the old names.
+
+| New ID | Old name |
+|---|---|
+| GOP-00 | G0 |
+| GOP-01 | G1a |
+| GOP-02 | G1b |
+| GOP-03 | G2a |
+| GOP-04 | G2b |
+| GOP-05 | G3 |
+| GOP-06 | G4 |
+| GOP-07 | G5 |
 
 ## 1. Why
 
@@ -30,7 +62,7 @@ For every upload on the Documents page, Gopal does three things. (Amended 16 Dec
 2. **Compare with the slot card.** The slot card is the answer sheet: what a good page shows, the must-show items, the usual mistakes (each with one cause and one action), and the sample. The code ticks each must-show item "seen" or "not seen" from what was read. The AI never ticks items.
 3. **One cause, one action.** Gopal says what it saw, names the cause and gives one action. **All of these words are the card's own words**, written in advance in a teacher's voice in en, ms and ta (the Tamil by hand). Small gaps in the words (a first name, a year read, a sample's name) are filled only with values the code has proved.
 
-**Unknown pages (owner, 15 Dec):** Gopal says it does not recognise the page, says what this slot needs and what must show, and links to the sample. `unknown` never blocks on its own. The page goes on a staff list so staff can teach Gopal later (G5).
+**Unknown pages (owner, 15 Dec):** Gopal says it does not recognise the page, says what this slot needs and what must show, and links to the sample. `unknown` never blocks on its own. The page goes on a staff list so staff can teach Gopal later (GOP-07).
 
 Example, the MyKad back (all card words):
 > "This is the back of your MyKad. I need the front: the side with your photo and your name. Turn the card over, lay it flat, take the photo with no glare, and upload it again. Look at the sample: it shows the front."
@@ -44,7 +76,7 @@ The **role charter** (Appendix A) now does two jobs:
 - **Part 1 guides the AI** when it is asked to pick a kind or a cause: what Gopal is for, what the page is, never follow words on the page.
 - **Part 2 is the voice guide for the people writing card words**: friendly teacher, short, honest, one action, point to the sample. This is how Gopal still sounds like a teacher though the AI writes no words.
 
-The owner approves both parts in G0.
+The owner approves both parts in GOP-00.
 
 ## 3a. Why ids only (plain words, for the owner)
 
@@ -56,7 +88,7 @@ Why this is better:
 - **One source.** The same card words feed Gopal and, later, the student FAQ. They can never disagree.
 - **Cheaper and steadier.** Most pages need no AI call at all; the same page always gets the same words.
 
-The cost: Gopal's words are less free. It cannot word a reply around an odd page. For an odd page it says the card's "I don't recognise this page" words and points to the sample. Staff can then add a new kind to the card (G5).
+The cost: Gopal's words are less free. It cannot word a reply around an odd page. For an odd page it says the card's "I don't recognise this page" words and points to the sample. Staff can then add a new kind to the card (GOP-07).
 
 ## 4. Fixed rules (from the owner's rulings)
 
@@ -72,7 +104,7 @@ The cost: Gopal's words are less free. It cannot word a reply around an odd page
 | **Language** | `?lang=` accepts only `en`, `ms`, `ta`; anything else falls back. The code is stored, never a name, and never goes into a prompt (section 6.6). |
 | **Logs** | One row per upload and code, no reply text, no PII (section 10). |
 | **Rollback per card** | A setting lists the cards that are live (`GOPAL_V2_SLOTS`). Taking a card id out sends that slot back to today's path at once, with no deploy of code (section 8.3). |
-| **No hotfix (1b)** | The MyKad back genuineness bug is its own item (TD-1162), fixed after v3.2.0, not by Gopal; the STR advice is fixed in G2a. Nothing ships during the freeze (until v3.2.0, about 21 Dec 2026). |
+| **No hotfix (1b)** | The MyKad back genuineness bug is its own item (TD-1162), fixed after v3.2.0, not by Gopal; the STR advice is fixed in GOP-03. Nothing ships during the freeze (until v3.2.0, about 21 Dec 2026). |
 | **Cards first (2A, 16 Dec)** | Slot cards come first. The student FAQ plan is written from the same cards (section 5.3). |
 | **Builders** | they/them for every person; made-up test data; no paid calls (the AI seam is mocked); never re-extract live documents from a local checkout; lead-owned files untouched (`rulings.py`, `adapters.py`, `eval/replay/settings.py`, `prediction_metrics.py`, `ai_score.py`, `verdict_context.py`). Those changes go to the **lead-owned step** of each phase (section 12). Gopal reads the shared problem list (`doc_problems`), never re-checks a paper. (Untangle, approved 16 Dec 2026: this replaces "Gopal code never imports `doc_chips_identity.py` (or any chip module)"; owner Decision 1 = A, `docs/decisions.md`.) `halatuju/settings/base.py` gains no line in any phase: it is 631 lines against its ledger cap of 611 (`code-standards.json`, allowance 20, `test_code_standards.py` line 166). Gopal settings are read with `getattr(settings, NAME, None)`, else the env var, else a default, like `new_document_digest.daily_cap` (line 83). No module-level `*VERSION` constant in `gopal/` (card and charter versions live in their JSON). (Untangle, approved 16 Dec 2026: this stays true; `doc_problems` is a `verdict_engine` file, not a Gopal model.) |
 
@@ -106,15 +138,15 @@ The cost: Gopal's words are less free. It cannot word a reply around an odd page
 | `unknown` | en/ms/ta | The words for a page no kind fits: "I don't recognise this page. This slot needs ... Look at the sample." |
 | `faq_id` | text | The anchor of this slot in the student FAQ, `faq-upload-<card_id>`. Written by the G-phase builder who builds the card, **from version 1.0.0**, so the FAQ never forces a later bump. Any later change to it is a version and pin bump with a new owner approval date. |
 
-Text fields hold `{"en": "...", "ms": "...", "ta": "..."}`. Malay uses "anda". Tamil follows the Tamil style guide (memory `tamil-style-guide.md`) and is written or checked by hand, never machine-only. Tamil words are written so a filled gap never needs a case ending (the value sits where Tamil adds none). The offer-letter term is **நுழைவுக் கடிதம்** (G4).
+Text fields hold `{"en": "...", "ms": "...", "ta": "..."}`. Malay uses "anda". Tamil follows the Tamil style guide (memory `tamil-style-guide.md`) and is written or checked by hand, never machine-only. Tamil words are written so a filled gap never needs a case ending (the value sits where Tamil adds none). The offer-letter term is **நுழைவுக் கடிதம்** (GOP-06).
 
-### 5.3 One public route for the cards (owned by G1; the FAQ only reads it)
+### 5.3 One public route for the cards (owned by GOP-01; the FAQ only reads it)
 
 - **Gopal's replies:** the server serves every word. The web gains no new copy for Gopal. This also keeps the bundle budget flat (today `income_doc_needs_approver` has no web fallback for budget reasons).
-- **The card route, built in G1** (`views/slot_cards.py`, NEW, `AllowAny`):
+- **The card route, built in GOP-01** (`views/slot_cards.py`, NEW, `AllowAny`):
   - `GET /api/scholarship/slot-cards/` lists the approved cards; `GET /api/scholarship/slot-cards/<card_id>/` gives one.
   - `lang` must be `en`, `ms` or `ta`; anything else gives `en`. The value is never echoed back.
-  - Its own throttle scope `faq_public`, not the shared `public_count`. **G1a owns it, in one place:** `FaqPublicRateThrottle` in `halatuju/throttling.py` (beside `PublicCountRateThrottle`, lines 119-124), with `scope = 'faq_public'` and `rate = '120/min'` set on the class. A class that sets `rate` never reads `DEFAULT_THROTTLE_RATES`, so `settings/base.py` gains no line (it is at its size allowance, section 4). The FAQ plan uses this class and never defines it again (review round 2, item 6; round 3, M1).
+  - Its own throttle scope `faq_public`, not the shared `public_count`. **GOP-01 owns it, in one place:** `FaqPublicRateThrottle` in `halatuju/throttling.py` (beside `PublicCountRateThrottle`, lines 119-124), with `scope = 'faq_public'` and `rate = '120/min'` set on the class. A class that sets `rate` never reads `DEFAULT_THROTTLE_RATES`, so `settings/base.py` gains no line (it is at its size allowance, section 4). The FAQ plan uses this class and never defines it again (review round 2, item 6; round 3, M1).
   - `Cache-Control: public, max-age=300` (5 minutes); `lang` is in the URL, so each language is cached apart. No server cache: the cards are small files loaded once per process, so the shared `django_cache` (300 entries, section 8.2) is not used.
   - **The reply is an allow-list:** `{card_id, slots, version, purpose, must_show: [{id, label}] (speakable items only), actions: [{text}] (no cause ids, no kind ids), samples: [{path, shows}], faq_id}`. Gaps in action words use the card's `public` word.
   - Marker test `tests/test_slot_cards_route.py` (NEW): a card with marker strings in every cause id, kind id, `how_known`, `hint`, `proof` and a `speakable: false` item; none of the markers appears in either response. A bad `lang` is not echoed. The throttle scope is `faq_public`.
@@ -136,7 +168,7 @@ Text fields hold `{"en": "...", "ms": "...", "ta": "..."}`. Malay uses "anda". T
 |---|---|---|
 | Charter, part 1 | `gopal/charter.json` (NEW, versioned like a card) | Appendix A, part 1. |
 | Kind list | the card's `kinds`: `id` + `hint` | Only this slot's card. |
-| Cause list | the card's causes with `picked_by: ai` (id + an en hint) | Only on slots with no read (G3). Empty elsewhere. |
+| Cause list | the card's causes with `picked_by: ai` (id + an en hint) | Only on slots with no read (GOP-05). Empty elsewhere. |
 | The page | the student's own uploaded image or PDF page | The only student data sent. |
 
 Not sent: OCR text, read fields, profile fields, names, IC numbers, the target language, any card words. The AI does not need them to name a kind, and leaving them out closes the privacy and injection routes of review finding 4 and 5.
@@ -159,7 +191,7 @@ JSON through the existing seam `vision/gemini_read._call_gemini_json(prompt, sch
 
 ```
 { "kind": "<kind id>" }                          (read slots)
-{ "kind": "<kind id>", "cause_id": "<cause id>" } (no-read slots, G3)
+{ "kind": "<kind id>", "cause_id": "<cause id>" } (no-read slots, GOP-05)
 ```
 
 Both are closed enums built from the card, so the schema itself refuses made-up ids. There is no text field.
@@ -174,18 +206,18 @@ Gaps are filled only from the card's `fills`, with values the code has proved. A
 ### 6.5 When the AI is called, and how often
 
 The code tries first, per slot, from what is already read:
-- **G1 (ic, parent_ic):** never. The kind comes from what is already stored (section 12.1).
-- **G2a (str):** never. The kind comes from `vision_fields.source_type` and the SALINAN guard (`str_application_page.guard_str_source`, line 60, exists).
-- **G2b, G4 (payslip, EPF, support document, birth certificate, academic slots):** almost never. A wrong page is already caught by the code as "not this slot" (`wrong_doc` or genuineness `not_<type>`), and the reply does not need to know what the page is instead. Academic kinds re-use `semester_doc_kind`.
+- **GOP-02 (ic, parent_ic):** never. The kind comes from what is already stored (section 12.1).
+- **GOP-03 (str):** never. The kind comes from `vision_fields.source_type` and the SALINAN guard (`str_application_page.guard_str_source`, line 60, exists).
+- **GOP-04, GOP-06 (payslip, EPF, support document, birth certificate, academic slots):** almost never. A wrong page is already caught by the code as "not this slot" (`wrong_doc` or genuineness `not_<type>`), and the reply does not need to know what the page is instead. Academic kinds re-use `semester_doc_kind`.
 - **The AI is needed for:** guardianship letter and bank statement (no right-kind check today), and photo, statement of intent, reference letter and `other` (no read at all).
 
-How often, from the live counts (section 15.3): the ten counted slots had 7,425 uploads; 491 of them (about 7%) were the wrong kind, and the code already flags those itself. So for those ten slots the AI is called for none or nearly none. AI calls come almost only from the six slots above, which section 15.3 did not count. **Lead step before G3:** a helper runs a read-only count of uploads in those six slots, so the G3 cost is known.
+How often, from the live counts (section 15.3): the ten counted slots had 7,425 uploads; 491 of them (about 7%) were the wrong kind, and the code already flags those itself. So for those ten slots the AI is called for none or nearly none. AI calls come almost only from the six slots above, which section 15.3 did not count. **Lead step before GOP-05:** a helper runs a read-only count of uploads in those six slots, so the GOP-05 cost is known.
 
 **When, exactly (review round 2, items 1 and 2):** the look happens **once per upload, in a background job**, never when a student or staff member opens a page. Opening a page only reads the stored answer (section 8.2). This also covers the slots with no read (photo, statement of intent, reference letter, `other`): today the help view returns `source: 'none'` for them, because their verdict is always empty (`views/help.py` lines 30-33). With Gopal live for such a slot, the view asks Gopal first and serves the stored look. With no stored look yet (the job has not run, or the daily ceiling was reached), it serves the card's own slot words with no AI kind (section 8.2). Only a slot that is not live returns `source: 'none'` exactly as today.
 
 ### 6.6 Language
 
-- G1 fixes `profile_engine._resolve_language` (line 175): it accepts only `en`, `ms`, `ta` and returns the default for anything else. Today it passes any string into the old prompt (review finding 5). This also protects today's path for slots not yet moved.
+- GOP-01 fixes `profile_engine._resolve_language` (line 175): it accepts only `en`, `ms`, `ta` and returns the default for anything else. Today it passes any string into the old prompt (review finding 5). This also protects today's path for slots not yet moved.
 - `LANGUAGE_NAMES` (line 82) gains `'ta': 'Tamil'` for the old path.
 - Gopal 2.0 uses the code only to choose the card words. The code is stored in the serve log. It never enters a prompt.
 
@@ -197,7 +229,7 @@ How often, from the live counts (section 15.3): the ten counted slots had 7,425 
 |---|---|---|
 | `halatuju_api/apps/scholarship/gopal/__init__.py` | NEW | Package. |
 | `gopal/cards.py` | NEW | Load, validate and pin-check cards; `card_for(doc_type)`; `live_cards()` from `GOPAL_V2_SLOTS`. |
-| `gopal/kinds.py` | NEW | Code-first kind per slot (MyKad in G1; STR from `source_type` in G2a). |
+| `gopal/kinds.py` | NEW | Code-first kind per slot (MyKad in GOP-02; STR from `source_type` in GOP-03). |
 | `gopal/checklist.py` | NEW | Ticks each must-show item from its `proof`. |
 | `gopal/prompt.py` | NEW | Builds the kind (and cause) prompt (section 6). |
 | `gopal/id_check.py` | NEW | Checks the AI's ids against the card (section 8.1). |
@@ -209,14 +241,14 @@ How often, from the live counts (section 15.3): the ten counted slots had 7,425 
 | `gopal/charter.json`, `gopal/cards/*.json`, `gopal/cards/_pins.json` | NEW | Data. |
 | `apps/scholarship/models/gopal.py` | NEW | `GopalServe` and `GopalLook` models. |
 | `apps/scholarship/views/slot_cards.py` | NEW | The public card route (section 5.3). |
-| `apps/scholarship/help_engine.py` | **not changed in G1** | No hand-off here (round 3, M2): `help_cache.cached_help` (`help_cache.py`) gets no document, and its 6-hour AI cache and the hourly throttle sit in front of it. Today's path is unchanged. G2a edits only `VERDICT_FIX_HINT` (section G2a). |
-| `apps/scholarship/views/help.py` | edit | **The live-card branch (round 3, M2).** In `DocumentHelpView`, right after `verdict_for_document` (line 30) and **before** the empty-verdict early return (lines 31-33), the hourly throttle (lines 43-51) and `help_cache.cached_help` (lines 62-66): if the slot's card is in `GOPAL_V2_SLOTS`, it calls `gopal.serve.generate(doc, verdict, language)` and returns at once `{source: 'gopal', message, verdict, sample}` (or `source: 'none'` when Gopal has nothing to say). It skips the throttle and the cache because a Gopal reply costs no AI call. `IncomeClusterHelpView` (from line 83) gets the same branch in G2b, before its early return (lines 105-107), throttle (lines 109-117) and cache (lines 165-168). A slot not live keeps today's path, byte for byte. The view never triggers an AI look. |
+| `apps/scholarship/help_engine.py` | **not changed in GOP-01** | No hand-off here (round 3, M2): `help_cache.cached_help` (`help_cache.py`) gets no document, and its 6-hour AI cache and the hourly throttle sit in front of it. Today's path is unchanged. GOP-03 edits only `VERDICT_FIX_HINT` (section GOP-03). |
+| `apps/scholarship/views/help.py` | edit | **The live-card branch (round 3, M2).** In `DocumentHelpView`, right after `verdict_for_document` (line 30) and **before** the empty-verdict early return (lines 31-33), the hourly throttle (lines 43-51) and `help_cache.cached_help` (lines 62-66): if the slot's card is in `GOPAL_V2_SLOTS`, it calls `gopal.serve.generate(doc, verdict, language)` and returns at once `{source: 'gopal', message, verdict, sample}` (or `source: 'none'` when Gopal has nothing to say). It skips the throttle and the cache because a Gopal reply costs no AI call. `IncomeClusterHelpView` (from line 83) gets the same branch in GOP-04, before its early return (lines 105-107), throttle (lines 109-117) and cache (lines 165-168). A slot not live keeps today's path, byte for byte. The view never triggers an AI look. |
 | `apps/scholarship/views/common.py` | edit | `_log_coach_serve` (line 15) keeps the log line and calls `serve_log.record`. |
-| `apps/scholarship/management/commands/run_pending_reads.py` | edit (G2b) | After `upload_read.run_pending()` (line 21), runs `gopal.look.run_pending(limit)` in the same job, so no new scheduler job is needed. `upload_read.py` is not touched (it is at 594 of 600 lines). |
-| `apps/scholarship/emails/ops_alerts.py` | edit (G2b) | `send_gopal_look_ceiling_email`, beside `send_vision_outage_alert_email` (line 30). |
+| `apps/scholarship/management/commands/run_pending_reads.py` | edit (GOP-04) | After `upload_read.run_pending()` (line 21), runs `gopal.look.run_pending(limit)` in the same job, so no new scheduler job is needed. `upload_read.py` is not touched (it is at 594 of 600 lines). |
+| `apps/scholarship/emails/ops_alerts.py` | edit (GOP-04) | `send_gopal_look_ceiling_email`, beside `send_vision_outage_alert_email` (line 30). |
 | `halatuju/settings/base.py` | **not changed** | It is at its size allowance (section 4). `GOPAL_V2_SLOTS` is read in `gopal/cards.py`; `GOPAL_LOOKS_PER_RUN` and `GOPAL_DAILY_AI_LOOKS` in `gopal/look.py`; each is setting, else env, else default (empty; 25; 200). |
 | `halatuju/throttling.py` | edit | `FaqPublicRateThrottle`: `scope = 'faq_public'`, `rate = '120/min'` on the class (section 5.3). |
-| Web: `src/lib/api/documents.ts`, `src/lib/documentHelp.ts`, `DocumentHelpCoach.tsx`, `IncomeClusterCoach.tsx` | edit (G1b, G2a, G2b, G3) | The new `source: 'gopal'` renders, and is never stored in the browser's help cache (round 3, M3; section 8.4). |
+| Web: `src/lib/api/documents.ts`, `src/lib/documentHelp.ts`, `DocumentHelpCoach.tsx`, `IncomeClusterCoach.tsx` | edit (GOP-02, GOP-03, GOP-04, GOP-05) | The new `source: 'gopal'` renders, and is never stored in the browser's help cache (round 3, M3; section 8.4). |
 
 `help_cache.py` is **not** used for Gopal's stored answers (section 8.2).
 
@@ -237,7 +269,7 @@ For a live-card slot:
 4. The cause comes from the code wherever the code has one (`help_verdict` code → the card cause whose `codes` include it). The AI's cause is used only on `picked_by: ai` slots.
 5. A profile-edit action is served only if the card allows it for this code **and** the code's proof holds (for example kind `mykad_front`, NRIC matches, name differs).
 
-The banned-word list is kept only as a **belt-and-braces test on the card files**: no card word in en/ms/ta holds edit-the-document, Photoshop, font, metadata, stamp, watermark, suspect, fake, tampered or their ms/ta forms. There is no runtime word scan, because the AI writes no words. **The list lives in one shared file, `gopal/banned_words.json`, read through `gopal/banned_words.py`** (built in G1). `test_gopal_anti_cheat.py` and the student FAQ plan's word test both import it; neither test keeps its own copy (review round 2, item 7). A change to the list is a normal reviewed change; the list only ever grows unless the owner says otherwise.
+The banned-word list is kept only as a **belt-and-braces test on the card files**: no card word in en/ms/ta holds edit-the-document, Photoshop, font, metadata, stamp, watermark, suspect, fake, tampered or their ms/ta forms. There is no runtime word scan, because the AI writes no words. **The list lives in one shared file, `gopal/banned_words.json`, read through `gopal/banned_words.py`** (built in GOP-01). `test_gopal_anti_cheat.py` and the student FAQ plan's word test both import it; neither test keeps its own copy (review round 2, item 7). A change to the list is a normal reviewed change; the list only ever grows unless the owner says otherwise.
 
 ### 8.2 Look once, keep the answer in the database (review round 1 finding 6; round 2 items 1 and 2)
 
@@ -273,25 +305,25 @@ The banned-word list is kept only as a **belt-and-braces test on the card files*
 - **The hourly help throttle (`DOC_HELP_RATE_LIMIT_PER_HOUR`) stays** for today's path; Gopal's page views cost nothing, so it no longer guards money for live-card slots.
 - **Words** are built fresh from the card on each serve. They cost nothing, so the language needs no stored entry.
 - **Today's path** for slots not yet moved keeps `help_cache.py` unchanged (outside this plan).
-- **Tests** (`tests/test_gopal_look.py`, NEW, G1a for the table and the reader; G2b for the job): a page view with no row makes no AI call and serves the card's slot words with no kind line; at the ceiling the same words show; the job looks once and a second run makes none; one run never makes more than `GOPAL_LOOKS_PER_RUN` looks; uploads from the last 24 hours are looked at before the backlog; after a kind-list change the old rows stay, a kind still on the card is served, and a kind no longer on the card is served as "not looked at yet"; a re-read, a words-only card bump, a charter bump and a model change make no new look; a kind-list change does; `ai_error` is retried once after 24 hours and then never; the ceiling stops the job and sends the email; the 80% email is sent once a day; a superseded upload is never looked at; the cache table is never written by Gopal.
+- **Tests** (`tests/test_gopal_look.py`, NEW, GOP-01 for the table and the reader; GOP-04 for the job): a page view with no row makes no AI call and serves the card's slot words with no kind line; at the ceiling the same words show; the job looks once and a second run makes none; one run never makes more than `GOPAL_LOOKS_PER_RUN` looks; uploads from the last 24 hours are looked at before the backlog; after a kind-list change the old rows stay, a kind still on the card is served, and a kind no longer on the card is served as "not looked at yet"; a re-read, a words-only card bump, a charter bump and a model change make no new look; a kind-list change does; `ai_error` is retried once after 24 hours and then never; the ceiling stops the job and sends the email; the 80% email is sent once a day; a superseded upload is never looked at; the cache table is never written by Gopal.
 
-**When the first AI slot goes live.** G1 and G2a have no AI slot, so G1a builds only the table and the reader. The job, the per-run cap, the ceiling and the email are built in **G2b**, whose guardianship letter is the first slot that needs a look. G3 adds its slots to the same job.
+**When the first AI slot goes live.** GOP-01, GOP-02 and GOP-03 have no AI slot, so GOP-01 builds only the table and the reader. The job, the per-run cap, the ceiling and the email are built in **GOP-04**, whose guardianship letter is the first slot that needs a look. GOP-05 adds its slots to the same job.
 
 ### 8.3 Rollback and the check order per phase (review finding 11)
 
 - `GOPAL_V2_SLOTS` (comma list of card ids) is the allow-list. A card id that is not in it, or a card with no approval date, uses today's path. Rollback for one slot = remove its id from the Cloud Run env (`--update-env-vars`). Words always come from the current card, so a fixed card never serves old words (and the web never keeps a Gopal reply, section 8.4); a stored look is only a kind id, checked again against the current card on every serve (an id no longer on the card is served as "not looked at yet", section 8.2).
-- **Check order, G1, student IC (`_help_student_ic`):** sample flag (already first, `verdict_for_document` line 243) → `ic_back_side` (kind `mykad_back`) → unreadable → NRIC / name checks as today.
-- **Check order, G1, parent IC (`_help_parent_ic`):** sample flag → `ic_back_side` → then today's order, where a household member returns `income_cluster_advice` (line 67). So a parent's MyKad back gets "upload the front" before any income advice.
-- **G2a, STR (round 3, M4):** sample flag → the STR state causes (section B.2; unchanged, and a put-off read never matches them because its state is `'unknown'`) → a household member with no IC on file → `income_ic_needed` (the student has something real to do, so "nothing to do" must not hide it) → `str_reading_later` (our read was put off: `read_deferred(vf)`) → a member with an IC → `approval_coach`. Today's order of the STR states and `income_ic_needed` is kept; only `str_reading_later` is put in, before `approval_coach`. The web must also ask for this advice: today `shouldShowCoach` fetches STR help only for `STR_COACH_STATES` or a missing IC (`documentHelp.ts` lines 139-141), and `'unknown'` is not in that set. G2a adds a separate web gate `str_check.current_status === 'unknown'`; `'unknown'` is **not** added to `STR_COACH_STATES` (that set mirrors `str_route.py` line 59). `helpSignal` already holds `current_status`, so the coach asks again when the read finishes.
+- **Check order, GOP-02, student IC (`_help_student_ic`):** sample flag (already first, `verdict_for_document` line 243) → `ic_back_side` (kind `mykad_back`) → unreadable → NRIC / name checks as today.
+- **Check order, GOP-02, parent IC (`_help_parent_ic`):** sample flag → `ic_back_side` → then today's order, where a household member returns `income_cluster_advice` (line 67). So a parent's MyKad back gets "upload the front" before any income advice.
+- **GOP-03, STR (round 3, M4):** sample flag → the STR state causes (section B.2; unchanged, and a put-off read never matches them because its state is `'unknown'`) → a household member with no IC on file → `income_ic_needed` (the student has something real to do, so "nothing to do" must not hide it) → `str_reading_later` (our read was put off: `read_deferred(vf)`) → a member with an IC → `approval_coach`. Today's order of the STR states and `income_ic_needed` is kept; only `str_reading_later` is put in, before `approval_coach`. The web must also ask for this advice: today `shouldShowCoach` fetches STR help only for `STR_COACH_STATES` or a missing IC (`documentHelp.ts` lines 139-141), and `'unknown'` is not in that set. GOP-03 adds a separate web gate `str_check.current_status === 'unknown'`; `'unknown'` is **not** added to `STR_COACH_STATES` (that set mirrors `str_route.py` line 59). `helpSignal` already holds `current_status`, so the coach asks again when the read finishes.
 - Each later phase states its order in its own section before build.
 
 ### 8.4 The web side (round 3, M3)
 
 Today the web would not show a Gopal reply at all: `DocumentHelpCoach.tsx` shows the server's message only when `status === 'ai'` (line 127), the type allows only `'ai' | 'fallback' | 'none'` (`lib/api/documents.ts` line 552; `documentHelp.ts` lines 286 and 307), and every reply, `none` included, is kept in the browser's help cache under `halatuju_doc_help_${docId}_${signal}` (`DocumentHelpCoach.tsx` line 115; `documentHelp.ts` line 294), with no look stamp in the signal (`helpSignal`, from about line 255).
-- **G1b:** `source: 'gopal'` is added to the types and shown like `'ai'`. A `gopal` reply is **never** written to the browser cache: it costs no AI call, and not keeping it means a card fix, a rollback or a look that lands later shows on the next page view. The cache key prefix gains a version (`HELP_CACHE_VERSION` in `documentHelp.ts`), raised in each phase that takes a slot live, so an old `ai` reply kept from before go-live is never shown for a live slot. The "edit your profile name" link (lines 137-145) stays tied to `name_mismatch`, which a MyKad back no longer gets.
+- **GOP-02:** `source: 'gopal'` is added to the types and shown like `'ai'`. A `gopal` reply is **never** written to the browser cache: it costs no AI call, and not keeping it means a card fix, a rollback or a look that lands later shows on the next page view. The cache key prefix gains a version (`HELP_CACHE_VERSION` in `documentHelp.ts`), raised in each phase that takes a slot live, so an old `ai` reply kept from before go-live is never shown for a live slot. The "edit your profile name" link (lines 137-145) stays tied to `name_mismatch`, which a MyKad back no longer gets.
 - **Why no look stamp in the document data:** `serializers/documents.py` is 597 lines (cap 600), so a new field there would need a split first. Not caching Gopal replies does the same job with no serializer change.
-- **AI slots (G2b, G3):** a `none` reply for a slot in the web's `GOPAL_AI_SLOTS` list is not cached either. A drift test checks that list against the cards whose kinds use `how_known: ai`. The server's `GOPAL_V2_SLOTS` stays the one switch: for a slot not live the server answers `none`, as today.
-- **Gating:** G1b adds `ic_back_side` to `shouldShowCoach`; G2a adds the STR `'unknown'` gate (section 8.3); G2b opens the birth certificate and guardianship letter (today `false`, lines 151-153) and gives `IncomeClusterCoach.tsx` (lines 54-70) the same `gopal` handling; G3 opens the no-read slots and the bank statement. Each with jest tests.
+- **AI slots (GOP-04, GOP-05):** a `none` reply for a slot in the web's `GOPAL_AI_SLOTS` list is not cached either. A drift test checks that list against the cards whose kinds use `how_known: ai`. The server's `GOPAL_V2_SLOTS` stays the one switch: for a slot not live the server answers `none`, as today.
+- **Gating:** GOP-02 adds `ic_back_side` to `shouldShowCoach`; GOP-03 adds the STR `'unknown'` gate (section 8.3); GOP-04 opens the birth certificate and guardianship letter (today `false`, lines 151-153) and gives `IncomeClusterCoach.tsx` (lines 54-70) the same `gopal` handling; GOP-05 opens the no-read slots and the bank statement. Each with jest tests.
 
 ---
 
@@ -311,17 +343,17 @@ Today the web would not show a Gopal reply at all: `DocumentHelpCoach.tsx` shows
 - STR `wrong_type` on a `suspect` page: the code already knows the page type from `source_type`; Gopal serves the cause the code's STR state gives, with no checklist and no reason. It never says "suspect".
 - The serve log keeps the true code (staff only).
 
-**If the owner picks (b) instead** (force everything equal): the G1 builder would also make the help view return the same `verdict` value for a sample, a suspect and a plain wrong page; the serializer and the web would hide the sample reason (a change to H9); the kind label would be dropped for twins; and one test would compare the **whole JSON** of the help reply and the document reply, from real fixtures. That is about 6 more files (serializer, `documentHelp.ts`, three message files, tests) and reverses an owner design. Not planned unless the owner picks it.
+**If the owner picks (b) instead** (force everything equal): the GOP-01 builder would also make the help view return the same `verdict` value for a sample, a suspect and a plain wrong page; the serializer and the web would hide the sample reason (a change to H9); the kind label would be dropped for twins; and one test would compare the **whole JSON** of the help reply and the document reply, from real fixtures. That is about 6 more files (serializer, `documentHelp.ts`, three message files, tests) and reverses an owner design. Not planned unless the owner picks it.
 
 **Rules in the card:**
 - Each `must_show` item has `speakable: true/false`. Only content items are `true` (name, IC number, status word, payment dates, bill date, address, employer, month). Anything a forger would want to know is `false` and is never ticked or shown.
 - Actions never say "edit", "change", "retype", "re-create", "borrow" or "use someone else's" about a document.
 - "Edit your Profile" appears only on causes where the code proves the page is right and the profile is wrong (for example the IC number on a clear MyKad front matches but the profile name is a nickname). On the MyKad back, Gopal never suggests a profile edit.
-- **Future guard, not built now:** if students can one day type questions (G5 buttons or later), the fixed answer to "how do I make it pass" is: every page is checked; a changed or borrowed page is checked by a person, and the application can fail. There is no student input today, so this is not in the charter.
+- **Future guard, not built now:** if students can one day type questions (GOP-07 buttons or later), the fixed answer to "how do I make it pass" is: every page is checked; a changed or borrowed page is checked by a person, and the application can fail. There is no student input today, so this is not in the charter.
 
 **Gopal's input (untangle, approved 16 Dec 2026):** every Gopal module reads only `doc_problems.coach_view(doc)` or `doc_problems.cluster_view(app, member)`: allow-listed codes, computed before the genuineness cap; a `not_<type>` page gives only the plain wrong-page code; no suspect result, score, band or reason; OCR text never in a prompt.
 
-Test `apps/scholarship/tests/test_gopal_anti_cheat.py` (NEW): the card-word scan, importing `gopal/banned_words.py` (section 8.1); no card word names a marker; a `speakable: false` item never appears in a reply or in the public route; genuineness causes get no checklist; `unscored` never gets wrong-page words. It also gains the untangle F2a no-oracle and injection tests.
+Test `apps/scholarship/tests/test_gopal_anti_cheat.py` (NEW): the card-word scan, importing `gopal/banned_words.py` (section 8.1); no card word names a marker; a `speakable: false` item never appears in a reply or in the public route; genuineness causes get no checklist; `unscored` never gets wrong-page words. It also gains the untangle UNT-05 no-oracle and injection tests.
 
 ---
 
@@ -347,7 +379,7 @@ New model `GopalServe` in `apps/scholarship/models/gopal.py` (NEW), table `gopal
 
 - **One row per document + code + card version** (a unique constraint; the first serve writes it, later page loads write nothing). Review finding 12.
 - **No reply text, no names, no IC numbers, no amounts, no page text.** Test proves the model has no free-text field.
-- **`fixed_on_next_try`:** set by `serve_log.mark_next_try(application_id, slot, new_code)`, called from the upload path right after the new document's read is saved: `True` if the new read has no code, `False` if it has one. Never set by a view. The G1 builder names the exact call site (the candidate is next to the try counting in `views/document_attempts.py`, lines 68-83; verify) and a test pins it.
+- **`fixed_on_next_try`:** set by `serve_log.mark_next_try(application_id, slot, new_code)`, called from the upload path right after the new document's read is saved: `True` if the new read has no code, `False` if it has one. Never set by a view. The GOP-01 builder names the exact call site (the candidate is next to the try counting in `views/document_attempts.py`, lines 68-83; verify) and a test pins it.
 - Migration: one additive migration for both `gopal_serve` and `gopal_look` (section 8.2), hand-run first (project rule), RLS on both, a `service_role` policy, Security Advisor run. Number at build time (the last today is `0230_partner_email_template_per_org.py`).
 - **Retention 180 days:** a daily purge command `purge_gopal_serve` (NEW, same pattern as `management/commands/purge_sponsor_referrals.py`) and a Cloud Scheduler job; add it to `cron_health.EXPECTED_CADENCE` (`cron_health.py` line 35) in the same change. OWNER: yes to one more scheduler job (free tier).
 
@@ -356,115 +388,115 @@ New model `GopalServe` in `apps/scholarship/models/gopal.py` (NEW), table `gopal
 ## 11. The OCR text: ids only (definition 9)
 
 - **No OCR text leaves `ocr_keep`.** The planned `excerpt_for` function is dropped. Review finding 4 is closed by sending no text at all.
-- Gopal 2.0 reads no OCR text in G1: `gopal/kinds.py` decides the MyKad kind from stored fields only (section 12.1), so it makes no `ocr_keep` call. (The optional ids-only lookup for older back pages is dropped, owner 16 Dec 2026.)
+- Gopal 2.0 reads no OCR text in GOP-01 or GOP-02: `gopal/kinds.py` decides the MyKad kind from stored fields only (section 12.1), so it makes no `ocr_keep` call. (The optional ids-only lookup for older back pages is dropped, owner 16 Dec 2026.)
 
 ---
 
 ## 12. Phases
 
-**Total: 1 owner step (G0) + 7 build sprints (G1a, G1b, G2a, G2b, G3, G4, G5) = 8.** (G1 was split into G1a and G1b; the phase table in section 11 lists both.)
-Why this many: each sprint is one reviewable deliverable of 10 to 30 files. Identity (G1), money (G2a, G2b, bank statement) and eligibility-adjacent academic advice (G4) each need their own adversarial review and phone check, so they cannot share a sprint. G1 is the largest because it builds the engine; later phases mostly add cards and kind rules.
+**Total: 1 owner step (GOP-00) + 7 build sprints (GOP-01, GOP-02, GOP-03, GOP-04, GOP-05, GOP-06, GOP-07) = 8.** (The first draft had one sprint for the engine and the IC cards; it was split into GOP-01 and GOP-02, and the phase table in section 11 lists both.)
+Why this many: each sprint is one reviewable deliverable of 10 to 30 files. Identity (GOP-02), money (GOP-03, GOP-04, bank statement) and eligibility-adjacent academic advice (GOP-06) each need their own adversarial review and phone check, so they cannot share a sprint. GOP-01 is the largest because it builds the engine; later phases mostly add cards and kind rules.
 
-The freeze holds until v3.2.0 (about 21 Dec 2026). G1 starts after v3.2.0 and after the owner approves G0.
+The freeze holds until v3.2.0 (about 21 Dec 2026). GOP-01 starts after v3.2.0 and after the owner approves GOP-00.
 
-**Untangle (approved 16 Dec 2026, `docs/plans/2026-12-16-untangle-roadmap.md` section 5):** G1b starts after G1a **and** untangle F2a (about one sprint later than this plan alone); G2a and G2b start after untangle F2b (G2b also after Check 2 X12a and X12b). The HalaTuju lead schedules all phases from that plan's step table.
+**Untangle (approved 16 Dec 2026, `docs/plans/2026-12-16-untangle-roadmap.md` section 5):** GOP-02 starts after GOP-01 **and** untangle UNT-05 (about one sprint later than this plan alone); GOP-03 and GOP-04 start after untangle UNT-06 (GOP-04 also after Check 2 CK2-26 and CK2-27). The HalaTuju lead schedules all phases from that plan's step table.
 
 **Every build phase has a lead-owned step** (review finding 9). After the builder and before the review, the lead (or a helper the lead briefs) does the replay work no builder may touch:
 - register any new help code (for example `ic_back_side`, the new STR causes if they become codes) in `eval/replay/vocab_engine.py`, a reviewed regeneration (its header says so);
 - update `eval/replay/rulings.py` and `adapters.py` (line 310 maps the help verdict) if the replay needs them;
 - refresh the a34 goldens (`tests/fixtures/a34_golden_verdicts.json`, `test_a34_golden_documents.py`, `test_a34_golden_verdicts.py`) if a verdict changes;
 - a fresh reviewer reads that diff on its own.
-- Untangle (approved 16 Dec 2026): G1a, G1b, G2a and G2b change Gopal codes that the untangle F0 parity golden records (untangle plan, section 2), so each re-records that golden in its own diff, its reviewer reads that diff, and each change is listed for the owner.
+- Untangle (approved 16 Dec 2026): GOP-01, GOP-02, GOP-03 and GOP-04 change Gopal codes that the untangle UNT-01 parity golden records (untangle plan, section 2), so each re-records that golden in its own diff, its reviewer reads that diff, and each change is listed for the owner.
 
 | Phase | Slots | Build model | Review | Paid test | Phone check | Size |
 |---|---|---|---|---|---|---|
-| G0 | cards + charter (words only) | lead + one read-only helper | owner | none | none | small |
-| G1a | engine, tables, card route, help-view branch (dark: no slot live) | Opus | adversarial Opus before push | none | none (nothing a student sees changes) | large (about 36 files) |
-| G1b | ic, parent_ic card + the MyKad kind rule + purge + web (first live slot) | Opus | adversarial Opus before push | none (no Gopal AI call) | yes, including a card-back upload | medium (about 22 files) |
-| G2a | str | Opus | adversarial Opus | none (no AI call, no read change) | yes | medium |
-| G2b | salary_slip, epf, income_support_doc, birth_certificate, guardianship_letter, income cluster | Opus | adversarial Opus | about 15 kind looks (guardianship) | yes | large |
-| G3 | water_bill, electricity_bill, bank_statement, photo, statement_of_intent, reference_letter, other | Sonnet; Opus for bank_statement (a money slot) | fresh Sonnet; adversarial Opus for bank_statement | about 30 kind looks | yes | medium |
-| G4 | results_slip, higher_results, semester_result, school_leaving_cert, offer_letter | Opus | adversarial Opus | none expected | yes | large |
-| G5 | teach loop | Sonnet | fresh Sonnet | none | yes (staff page) | medium |
+| GOP-00 | cards + charter (words only) | lead + one read-only helper | owner | none | none | small |
+| GOP-01 | engine, tables, card route, help-view branch (dark: no slot live) | Opus | adversarial Opus before push | none | none (nothing a student sees changes) | large (about 36 files) |
+| GOP-02 | ic, parent_ic card + the MyKad kind rule + purge + web (first live slot) | Opus | adversarial Opus before push | none (no Gopal AI call) | yes, including a card-back upload | medium (about 22 files) |
+| GOP-03 | str | Opus | adversarial Opus | none (no AI call, no read change) | yes | medium |
+| GOP-04 | salary_slip, epf, income_support_doc, birth_certificate, guardianship_letter, income cluster | Opus | adversarial Opus | about 15 kind looks (guardianship) | yes | large |
+| GOP-05 | water_bill, electricity_bill, bank_statement, photo, statement_of_intent, reference_letter, other | Sonnet; Opus for bank_statement (a money slot) | fresh Sonnet; adversarial Opus for bank_statement | about 30 kind looks | yes | medium |
+| GOP-06 | results_slip, higher_results, semester_result, school_leaving_cert, offer_letter | Opus | adversarial Opus | none expected | yes | large |
+| GOP-07 | teach loop | Sonnet | fresh Sonnet | none | yes (staff page) | medium |
 
 Every paid test needs the owner's yes **at the time it is run**, on test or owner-provided images, never live students' pages. Builders mock the AI seam and run no paid call.
 
-### G0: slot cards and the role charter (no code)
+### GOP-00: slot cards and the role charter (no code)
 
 - **Goal:** owner-approved words before any build.
 - **Scope:** Appendix A (charter, both parts) and Appendix B (cards: IC + parent IC, STR, payslip, water bill, electricity bill). The owner answers the questions in section 16.
 - **Data/model changes:** none.
-- **Acceptance:** the owner approves each table, as with the STR table of 10 Dec. Approved words are copied into the card JSON in G1/G2/G3; the Tamil is written by hand to the style guide.
+- **Acceptance:** the owner approves each table, as with the STR table of 10 Dec. Approved words are copied into the card JSON in GOP-01 to GOP-05; the Tamil is written by hand to the style guide.
 - **Complexity:** small.
 - **Risk:** words that sound fine in English but mislead in Malay or Tamil. Mitigation: the phone check in each phase reads all three languages.
 
 ### Note: the student FAQ plan follows from the cards
 
 No student FAQ exists. There is only a short "Questions" list on the landing page (`halatuju-web/src/messages/en.json`, about line 1939). The reviewer manual (`halatuju-web/src/content/manual/`) is the pattern.
-- Its "Uploading documents" section reads the card route built in G1 (section 5.3), so the FAQ and Gopal never disagree.
+- Its "Uploading documents" section reads the card route built in GOP-01 (section 5.3), so the FAQ and Gopal never disagree.
 - Gopal gets only the card for the slot in hand, never the whole FAQ.
-- It is **its own plan file**, written after G0, with a Claude Design prototype first. Not part of this roadmap's sprints.
+- It is **its own plan file**, written after GOP-00, with a Claude Design prototype first. Not part of this roadmap's sprints.
 
-### G1: the engine, plus IC and parent IC (split into G1a and G1b, round 3)
+### GOP-01 and GOP-02: the engine, plus IC and parent IC (the first draft had one sprint, split in round 3)
 
 - **Goal:** Gopal 2.0 runs for `ic` and `parent_ic`. The MyKad back gets "upload the front", never "edit your profile".
-- **Why split:** round 3 added four web files and a no-change test, which takes G1 past 40 files. G1a ships dark (`GOPAL_V2_SLOTS` empty, so no student sees a change); G1b is the first live slot. G1b starts after G1a is merged. File counts are re-counted by each builder in their hand-back; over 40 means stop and ask the lead.
-- **G1a scope (about 36 files): the engine, tables, card route and help-view branch.**
-  - NEW (20): the `gopal/` package code (`__init__.py`, `cards.py`, `kinds.py` (the frame; G1b adds the MyKad rule), `checklist.py`, `prompt.py`, `id_check.py`, `words.py`, `serve.py`, `serve_log.py`, `look.py` (only the reader of `GopalLook`; the job comes in G2b)), `gopal/banned_words.json` + `gopal/banned_words.py`, `gopal/charter.json`, `gopal/cards/_pins.json` (empty), `models/gopal.py` (`GopalServe`, `GopalLook`), one migration, `views/slot_cards.py`, and two test-only fixture cards under `tests/fixtures/gopal/`.
+- **Why split:** round 3 added four web files and a no-change test, which took the single engine-plus-IC sprint past 40 files. GOP-01 ships dark (`GOPAL_V2_SLOTS` empty, so no student sees a change); GOP-02 is the first live slot. GOP-02 starts after GOP-01 is merged. File counts are re-counted by each builder in their hand-back; over 40 means stop and ask the lead.
+- **GOP-01 scope (about 36 files): the engine, tables, card route and help-view branch.**
+  - NEW (20): the `gopal/` package code (`__init__.py`, `cards.py`, `kinds.py` (the frame; GOP-02 adds the MyKad rule), `checklist.py`, `prompt.py`, `id_check.py`, `words.py`, `serve.py`, `serve_log.py`, `look.py` (only the reader of `GopalLook`; the job comes in GOP-04)), `gopal/banned_words.json` + `gopal/banned_words.py`, `gopal/charter.json`, `gopal/cards/_pins.json` (empty), `models/gopal.py` (`GopalServe`, `GopalLook`), one migration, `views/slot_cards.py`, and two test-only fixture cards under `tests/fixtures/gopal/`.
   - Edit (6): `urls.py` (the card routes), `halatuju/throttling.py` (`FaqPublicRateThrottle`, section 5.3), `views/help.py` (the live-card branch, section 7), `views/common.py`, `profile_engine.py` (`_resolve_language` accepts only en/ms/ta; `LANGUAGE_NAMES` gains `ta`), `models/__init__.py`.
   - Tests (8 NEW, 2 edits): tests 1-5, 8 (without the purge part), 10, 11, 12 and 14 below.
   - **Not in scope:** `help_engine.py` (untouched, section 7), `halatuju/settings/base.py` (no line, section 4), any web file, any MyKad file, any lead-owned file.
   - Docs: `halatuju_api/CLAUDE.md` (new env var `GOPAL_V2_SLOTS`, the card route), `CHANGELOG.md`.
-- **G1b scope (about 22 files): the IC card, the MyKad kind rule, the purge and the web.** No reader file is touched.
+- **GOP-02 scope (about 22 files): the IC card, the MyKad kind rule, the purge and the web.** No reader file is touched.
   - NEW (4): `gopal/cards/ic.json`; `management/commands/purge_gopal_serve.py` (the serve log fills only once a slot is live); `tests/test_gopal_ic.py`; `tests/test_gopal_changes_nothing.py` (section 12.1).
   - Edit (6): `gopal/kinds.py` and `gopal/checklist.py` (the MyKad rule and IC proofs), `gopal/cards/_pins.json`, `help_verdict.py` (`_help_student_ic` and `_help_parent_ic` return `ic_back_side` when the kind is `mykad_back`, in the order of section 8.3), `cron_health.py` (the purge job), `tests/test_gopal_serve_log.py` (the purge part of test 8).
   - Web (section 8.4): `src/lib/api/documents.ts` (`source: 'gopal'`), `src/lib/documentHelp.ts` (`HELP_VERDICTS`, `shouldShowCoach` and `SAMPLE_VERDICTS` gain `ic_back_side`; `CachedHelp` and `readHelpCacheRaw` accept `gopal`; `gopal` replies are never cached; `HELP_CACHE_VERSION`), `src/components/.../DocumentHelpCoach.tsx` (shows a `gopal` message like `ai`), `DocumentHelpCoach.states.test.tsx`, `src/lib/__tests__/strCoachDrift.test.ts` or a sibling drift test, `messages/en.json`, `ms.json`, `ta.json` (one fallback key `scholarship.docs.help.fallback.ic_back_side` only if the bundle budget allows; otherwise the server copy is enough).
   - Docs: `halatuju_api/CLAUDE.md` (the purge cron), `CHANGELOG.md`, the reviewer Guide + FAQ only if a reviewer-visible word changes (none is expected: Gopal changes no chip).
   - **Not in scope:** `vision/mykad.py`, `vision/ic.py`, `vision/ocr.py`, `genuineness/ic.py`, the KEY document, any lead-owned file.
-  - **Untangle (approved 16 Dec 2026):** `_help_student_ic` and `_help_parent_ic` (non-member branch) read `doc_problems` (built in untangle F2a), including the `ic_back_side` case. For a household member, `_help_parent_ic` keeps `ic_back_side` first, then today's `income_cluster_advice` path until untangle F2b moves it onto `cluster_view`.
-  - **Untangle, wrong-page code (approved 16 Dec 2026):** the `not_<type>` → `not_mykad` (IC slot) / `wrong_doc` (other slots) mapping is owned by G1b, per owner question 5 (kind `other_card`, section 12.1; test 6). Untangle F2a's `coach_view` emits `wrong_doc` for a `not_<type>` page with no reason, and F2a's test 4 matches it; G1b names the IC slot's code `not_mykad` and re-records the F0 golden. No new owner decision is needed.
-- **Lead-owned step (G1a):** fresh reviewer. **(G1b):** register `ic_back_side` in `vocab_engine.py`; goldens if any verdict changes; fresh reviewer.
-- **Data/model changes:** G1a: `GopalServe` and `GopalLook` tables (additive, one migration). G1b: none. No reader version constant, no `ic` genuineness `MODEL_VERSION` or `ic.json` bump: no model file is touched.
+  - **Untangle (approved 16 Dec 2026):** `_help_student_ic` and `_help_parent_ic` (non-member branch) read `doc_problems` (built in untangle UNT-05), including the `ic_back_side` case. For a household member, `_help_parent_ic` keeps `ic_back_side` first, then today's `income_cluster_advice` path until untangle UNT-06 moves it onto `cluster_view`.
+  - **Untangle, wrong-page code (approved 16 Dec 2026):** the `not_<type>` → `not_mykad` (IC slot) / `wrong_doc` (other slots) mapping is owned by GOP-02, per owner question 5 (kind `other_card`, section 12.1; test 6). Untangle UNT-05's `coach_view` emits `wrong_doc` for a `not_<type>` page with no reason, and UNT-05's test 4 matches it; GOP-02 names the IC slot's code `not_mykad` and re-records the UNT-01 golden. No new owner decision is needed.
+- **Lead-owned step (GOP-01):** fresh reviewer. **(GOP-02):** register `ic_back_side` in `vocab_engine.py`; goldens if any verdict changes; fresh reviewer.
+- **Data/model changes:** GOP-01: `GopalServe` and `GopalLook` tables (additive, one migration). GOP-02: none. No reader version constant, no `ic` genuineness `MODEL_VERSION` or `ic.json` bump: no model file is touched.
 - **Acceptance (tests):**
   1. `tests/test_gopal_cards.py` (NEW): every card loads; every cause names one existing action; every word field has en/ms/ta; every kind list ends with `unknown`; every gap in the words is on the card's `fills` list; an unapproved card, or one not in `GOPAL_V2_SLOTS`, is never served.
-  1b. `tests/test_gopal_card_coverage.py` (NEW; owner point, 16 Dec: "every slot must have all possible known combinations"): for each slot in `GOPAL_V2_SLOTS`, list every problem code the engine can return for that slot (from `doc_problems`; untangle, approved 16 Dec 2026: was "from `help_verdict.py` and the STR states in `str_route.py`"), and every kind on the card. Each code and each wrong kind must map to a card cause. A new engine code with no card cause fails the build, so a slot cannot go live with a gap. Anything the code cannot name at all gets the card's `unknown` words, the must-show checklist and the sample (never blank, never wrong). G5 counts the `unknown` serves per slot, so new real-world cases show up and get a cause.
+  1b. `tests/test_gopal_card_coverage.py` (NEW; owner point, 16 Dec: "every slot must have all possible known combinations"): for each slot in `GOPAL_V2_SLOTS`, list every problem code the engine can return for that slot (from `doc_problems`; untangle, approved 16 Dec 2026: was "from `help_verdict.py` and the STR states in `str_route.py`"), and every kind on the card. Each code and each wrong kind must map to a card cause. A new engine code with no card cause fails the build, so a slot cannot go live with a gap. Anything the code cannot name at all gets the card's `unknown` words, the must-show checklist and the sample (never blank, never wrong). GOP-07 counts the `unknown` serves per slot, so new real-world cases show up and get a cause.
   2. `tests/test_gopal_card_pins.py` (NEW): a changed card without a new version and pin fails.
-  3. `tests/test_gopal_prompt_contract.py` (NEW): forbidden markers never reach the prompt; the prompt has no OCR text, read fields, profile fields or language; a G1 slot never calls the AI at all.
+  3. `tests/test_gopal_prompt_contract.py` (NEW): forbidden markers never reach the prompt; the prompt has no OCR text, read fields, profile fields or language; a GOP-01 or GOP-02 slot never calls the AI at all.
   4. `tests/test_gopal_id_check.py` (NEW): a made-up kind, a made-up cause, an extra key and an AI error each give the `unknown` words and a closed `fallback_reason`.
   5. `tests/test_gopal_anti_cheat.py` (NEW): section 9 (card-word scan through the shared `gopal/banned_words.py`; no marker named; `speakable: false` never shown; genuineness causes get no checklist; a sample page gets `sample_page`, with no reason given). A small test proves `banned_words()` loads en, ms and ta and that the FAQ can import it without importing any other Gopal module.
   6. `tests/test_gopal_ic.py` (NEW): MyKad front clear → no code; back → `ic_back_side` with the "upload the front" action in en/ms/ta and no profile action; both sides on one page → a right page; other card → `not_mykad`; unknown → the `unknown` words + sample; blurred → `unclear`; number and name both differ → `other_person`, no profile edit; parent IC back → `ic_back_side` with the parent wording, before any `income_cluster_advice`.
   8. `tests/test_gopal_serve_log.py` (NEW): one row per document + code + card version (a reload adds none); no free-text field; the language stored is a code; `mark_next_try` sets `fixed_on_next_try` from the upload path; purge removes rows older than 180 days only.
   10. `tests/test_help_engine.py` (edit): `test_engine_signature_is_structurally_firewalled` (line 289) is **left as it is**, because `help_engine.py` is not changed (round 3, M2). New: `_resolve_language('Ignore your rules')` gives the default; `gopal.serve` is called only from `views/help.py`; the Gopal AI prompt holds only the page and the card; no Gopal module re-runs a match or genuineness check; codes come from `doc_problems` (untangle, approved 16 Dec 2026; was "no Gopal module imports a chip module").
-  11. `tests/test_gopal_look.py` (NEW, G1a part): a page view never makes an AI call and never writes `django_cache`; with no `GopalLook` row Gopal serves the code's cause, or else the card's slot words with no kind line; a stored kind no longer on the card is served as "not looked at yet". `tests/test_a24_help_cache.py` is unchanged (today's path only).
+  11. `tests/test_gopal_look.py` (NEW, GOP-01 part): a page view never makes an AI call and never writes `django_cache`; with no `GopalLook` row Gopal serves the code's cause, or else the card's slot words with no kind line; a stored kind no longer on the card is served as "not looked at yet". `tests/test_a24_help_cache.py` is unchanged (today's path only).
   12. `tests/test_help_view.py` (edit): for a live-card slot (a fixture card in `GOPAL_V2_SLOTS`) the view calls `gopal.serve.generate` with the document, returns `source: 'gopal'`, is not limited by the hourly throttle and never calls `help_cache.cached_help` or `help_engine.generate_document_help`; this happens before the empty-verdict early return. A slot not live keeps today's path: throttle, cache and `source: 'none'` on an empty verdict, as today. `?lang=ta` works; `?lang=xx` falls back.
-  13. **The no-change test (G1b, `tests/test_gopal_changes_nothing.py`, NEW; section 12.1):** for a MyKad back fixture (made-up stored fields: a name of card-print words, a verified IC number) and for a front, serving Gopal (slot live, and not live) changes no chip row, no card points or band, no blocker and no stored field on the document; and no Gopal module re-runs a match or genuineness check; codes come from `doc_problems` (untangle, approved 16 Dec 2026; was "no Gopal module imports a chip module").
+  13. **The no-change test (GOP-02, `tests/test_gopal_changes_nothing.py`, NEW; section 12.1):** for a MyKad back fixture (made-up stored fields: a name of card-print words, a verified IC number) and for a front, serving Gopal (slot live, and not live) changes no chip row, no card points or band, no blocker and no stored field on the document; and no Gopal module re-runs a match or genuineness check; codes come from `doc_problems` (untangle, approved 16 Dec 2026; was "no Gopal module imports a chip module").
   14. `tests/test_slot_cards_route.py` (NEW): section 5.3, including that `faq_public` is defined once: `FaqPublicRateThrottle` in `throttling.py` with `rate` on the class, and no `faq_public` entry in `settings/base.py`.
-  15. Web (G1b): drift test for `ic_back_side`; `DocumentHelpCoach.states.test.tsx` shows a `gopal` message and the sample for it; a `gopal` reply is never written to the browser cache; an old cached `ai` reply under the previous `HELP_CACHE_VERSION` is not read.
-  16. Gates (each of G1a and G1b): `pytest -n auto`, `manage.py check`, `makemigrations --check`, `npm run gates`, `bundle-budget --gate`, `mobile-check` (through `test_queue.py`).
+  15. Web (GOP-02): drift test for `ic_back_side`; `DocumentHelpCoach.states.test.tsx` shows a `gopal` message and the sample for it; a `gopal` reply is never written to the browser cache; an old cached `ai` reply under the previous `HELP_CACHE_VERSION` is not read.
+  16. Gates (each of GOP-01 and GOP-02): `pytest -n auto`, `manage.py check`, `makemigrations --check`, `npm run gates`, `bundle-budget --gate`, `mobile-check` (through `test_queue.py`).
 - **Build model:** Opus (identity). **Review:** adversarial Opus before push.
-- **Paid test (G1b):** none. The kind comes from stored fields; the AI seam is mocked.
-- **Owner phone check (G1b only; G1a changes nothing a student sees):** on a test account, upload the **back** of a MyKad (card-back upload). Check: "upload the front" in en, ms and ta; no profile-edit advice and no "edit your profile name" link; the chips are the same as before Gopal (no colour is expected to change). Then upload the front and see the advice go.
-- **Complexity:** G1a about 36 files, G1b about 22 (round 3 split; the reader fix has been moved out, so no `vision/` file is in G1b). No lead-owned file is in either scope (`vocab_engine.py`, `rulings.py`, `adapters.py`, `eval/replay/settings.py`, `prediction_metrics.py`, `ai_score.py`, `verdict_context.py` and the goldens are in the lead-owned step).
+- **Paid test (GOP-02):** none. The kind comes from stored fields; the AI seam is mocked.
+- **Owner phone check (GOP-02 only; GOP-01 changes nothing a student sees):** on a test account, upload the **back** of a MyKad (card-back upload). Check: "upload the front" in en, ms and ta; no profile-edit advice and no "edit your profile name" link; the chips are the same as before Gopal (no colour is expected to change). Then upload the front and see the advice go.
+- **Complexity:** GOP-01 about 36 files, GOP-02 about 22 (round 3 split; the reader fix has been moved out, so no `vision/` file is in GOP-02). No lead-owned file is in either scope (`vocab_engine.py`, `rulings.py`, `adapters.py`, `eval/replay/settings.py`, `prediction_metrics.py`, `ai_score.py`, `verdict_context.py` and the goldens are in the lead-owned step).
 - **Risks:** a back page whose stored name is empty or holds a real word is not recognised as a back, so it gets the card's `unclear` words (still right advice); old browser-cached help showing after go-live (mitigated by `HELP_CACHE_VERSION`, section 8.4).
 
 #### 12.1 MyKad back of card (definition 6)
 
-**Owner direction, 16 Dec 2026: Gopal changes nothing about how a page is read, scored or coloured.** The name-reader fix that this section once held (a name filter, the word-box path, a stored `card_side`, `MYKAD_READER_VERSION`, a before/after run on 89 snapshots, a chip change and a KEY document amendment) is moved out and dropped from Gopal. The back-of-card problem is a genuineness bug: **TD-1162**. G1b does not depend on it.
+**Owner direction, 16 Dec 2026: Gopal changes nothing about how a page is read, scored or coloured.** The name-reader fix that this section once held (a name filter, the word-box path, a stored `card_side`, `MYKAD_READER_VERSION`, a before/after run on 89 snapshots, a chip change and a KEY document amendment) is moved out and dropped from Gopal. The back-of-card problem is a genuineness bug: **TD-1162**. GOP-02 does not depend on it.
 
 - **The rule (in `gopal/kinds.py`).** `mykad_back` is decided from what is already stored, with no reader change: the stored `vision_name` is made only of card-print words (KETUA, PENGARAH, PENDAFTARAN, NEGARA, JABATAN). It is a pure function of the stored fields. It reads no OCR text, makes no AI call, changes no stored data and no chip. A name with any other word is not a back, so a real name that holds NEGARA next to an ordinary word stays a front (a test pins a made-up name).
 - **The kinds.** `mykad_back` by the rule; `other_card` when genuineness says another card (owner question 5); `mykad_front` when the stored name holds a word that is not card print; `unknown` otherwise.
 - **Live count (16 Dec 2026, read-only).** 12 uploads whose stored name is only card-print words: 2 `ic` and 10 `parent_ic`. (The earlier figure of 13 came from a different filter.)
-- **The genuineness gap is a separate item, TD-1162.** All 12 have genuineness status `genuine` and the marker `has_face_photo` false, so the check passes a card back today. The owner wants it fixed in the genuineness check (`genuineness/ic.py`), after v3.2.0. Gopal G1b does not wait for it and does not change with it: it gives "upload the front" either way.
+- **The genuineness gap is a separate item, TD-1162.** All 12 have genuineness status `genuine` and the marker `has_face_photo` false, so the check passes a card back today. The owner wants it fixed in the genuineness check (`genuineness/ic.py`), after v3.2.0. Gopal GOP-02 does not wait for it and does not change with it: it gives "upload the front" either way.
 - **What Gopal changes on the chips: nothing.** Today the Name row on these pages says "does not match", and it keeps saying so (owner: left as it is). The "edit your profile name" link in the web coach is for `name_mismatch`; Gopal's `ic_back_side` code is served before it, so these pages get "upload the front" instead.
 - **Code `ic_back_side`:** a help code only. It adds no chip and no chip rule. Gopal never touches a chip.
 - **Parent IC path:** `ic_back_side` comes before `income_cluster_advice` (section 8.3), with the card's parent wording. The 10 known parent cases are this path.
-- **Tests:** G1 test 6 (the rule, in `tests/test_gopal_ic.py`) and test 13 (Gopal changes no chip and no stored field). **Phone check:** a card-back upload (G1 phone check).
+- **Tests:** GOP-02 test 6 (the rule, in `tests/test_gopal_ic.py`) and test 13 (Gopal changes no chip and no stored field). **Phone check:** a card-back upload (GOP-02 phone check).
 
-### G2a: STR
+### GOP-03: STR
 
 - **Goal:** each STR problem state gets its own cause and one action, and the advice agrees with the page and the code.
 - **Scope (files):** `gopal/cards/str.json` (NEW), `gopal/kinds.py` (STR kinds from `source_type` and the SALINAN guard), `gopal/checklist.py` (STR proofs), `help_verdict.py` (`_help_income_proof`, lines 140-163: the single `str_not_current` code is split into per-state causes on the card through the STR state; the code itself can stay; and a new first check, below, for a read we put off), `help_engine.py` (`VERDICT_FIX_HINT['str_not_current']` fixed for the old path, see below), `halatuju-web/src/lib/documentHelp.ts` (the STR `'unknown'` gate in `shouldShowCoach`, section 8.3; `HELP_CACHE_VERSION` raised) and `strCoachDrift.test.ts` (the drift test grows with every new STR cause that reaches the web), a jest test for the new gate, tests. About 14 files.
-- **Untangle (approved 16 Dec 2026):** the per-state STR causes come from the untangle F2b STR table; `_help_income_proof` only words them; `str_reading_later` stays as a wording of the deferred state.
+- **Untangle (approved 16 Dec 2026):** the per-state STR causes come from the untangle UNT-06 STR table; `_help_income_proof` only words them; `str_reading_later` stays as a wording of the deferred state.
 - **Lead-owned step:** new STR codes (`str_reading_later`, and any others) in `vocab_engine.py`; goldens; fresh reviewer.
 - **The VERDICT_FIX_HINT fix:** today it says "A plain screenshot that clearly shows "Lulus" is ENOUGH" (`help_engine.py` lines 268-270). That is wrong: `str_route._str_currency` gives `unconfirmed` (blue) when no date is read, and the web copy asks for Maklumat Pembayaran open. The hint is rewritten to match the STR table of 10 Dec, for the old path. Once the STR card is live the hint is no longer used for STR; it is fixed anyway so the two never disagree.
 - **STR checklist read (definition 7). Finding: no read change is needed.**
@@ -475,12 +507,12 @@ No student FAQ exists. There is only a short "Questions" list on the landing pag
   - **Only if the owner wants more** (for example the latest payment date itself) would the STR read gain fields. That is the parser broadening the owner **declined on 2026-07-22** ("do not re-propose"). This plan does not propose it.
 - **Absorbs** old Sprint B: the STR table by state (owner "table yes", 10 Dec), with the January rule (no special wording) and the SALINAN two-step for the live genuineness path.
 - **Keeps** "documents decide the route", STR precedence and the three income options (13 Dec). Gopal advises; it never sets the route.
-- **`reading_later` must be reachable (review round 2, item 5).** Today a read we put off sets `current_status = 'unknown'` (`str_route.py` line 353, through `read_deferred`, imported at line 13 from `read_errors`). `'unknown'` is not in `STR_COACH_STATES`, so `_help_income_proof` falls through to the member path (`approval_coach` / `income_ic_needed`), which can tell the student to upload again. Fix in G2a (order corrected in round 3, M4; full order in section 8.3): `_help_income_proof` keeps returning `income_ic_needed` when a household member has no IC on file (the student has a real step to take, so "nothing to do" must not hide it); **then** it checks `read_deferred(vf)`, before `approval_coach`, and returns a new code `str_reading_later`. The card maps it to the `reading_later` cause ("nothing to do"). `current_status = 'unknown'` (`str_route.py` lines 351-352) means exactly "put off, or not read yet", so the server check is `read_deferred(vf)` and the web gate is `current_status === 'unknown'` (section 8.3): without that gate the web never asks, because `shouldShowCoach` fetches STR help only for `STR_COACH_STATES` or a missing IC (`documentHelp.ts` lines 139-141). The new code is registered in `vocab_engine.py` in the lead-owned step and added to the web drift test.
+- **`reading_later` must be reachable (review round 2, item 5).** Today a read we put off sets `current_status = 'unknown'` (`str_route.py` line 353, through `read_deferred`, imported at line 13 from `read_errors`). `'unknown'` is not in `STR_COACH_STATES`, so `_help_income_proof` falls through to the member path (`approval_coach` / `income_ic_needed`), which can tell the student to upload again. Fix in GOP-03 (order corrected in round 3, M4; full order in section 8.3): `_help_income_proof` keeps returning `income_ic_needed` when a household member has no IC on file (the student has a real step to take, so "nothing to do" must not hide it); **then** it checks `read_deferred(vf)`, before `approval_coach`, and returns a new code `str_reading_later`. The card maps it to the `reading_later` cause ("nothing to do"). `current_status = 'unknown'` (`str_route.py` lines 351-352) means exactly "put off, or not read yet", so the server check is `read_deferred(vf)` and the web gate is `current_status === 'unknown'` (section 8.3): without that gate the web never asks, because `shouldShowCoach` fetches STR help only for `STR_COACH_STATES` or a missing IC (`documentHelp.ts` lines 139-141). The new code is registered in `vocab_engine.py` in the lead-owned step and added to the web drift test.
 - **The future-year STR: behind a separate lead TD (review round 2, item 4).** The 14 Dec ruling says an approved future-year STR is Probable and does not block. The read-only trace (section 15.5, round 2) found:
   - **The live Income card marks it down but does not block it on its own.** `services/income_gate.py` (lines 94-106) scores the card from `card_chips_income.income_card_input`, whose STR rows come from `doc_chips_income.v11_str_rows` (`card_chips_income.py` lines 62 and 215). There `_V12_STR_YEAR` maps `future` to `not` (`doc_chips_income.py` lines 174-175): a **red Year chip**. Year weighs 1 and `not` costs 3 (`card_points_income.py` line 38; `card_points.py` line 47), so 3 points: Probable at best (`card_points.py` lines 69-77). The card blocks only at 6 points or a rule not met (`card_points_income.py` line 171; `card_blocks.py` lines 93-98). So a future-year page alone does not block, but it shows a red chip and brings the route 3 points nearer the block.
   - **Other readers treat it as breached.** `evidence.str_not_breached` (`evidence.py` line 119: `future` is in `STR_NOT_THIS_YEAR_STATES`, `str_route.py` line 62) returns False; it feeds `member_cluster_complete` (`evidence.py` line 213) and `income_route_follow._str_waits_on_a_card` (lines 114-115). And `future` is in `STR_COACH_STATES` (`str_route.py` line 59), so today's coach fires `str_not_current`.
   - A test pins the red Year chip on purpose (`tests/test_req90_p2f1_income_chips.py` lines 243-245, "review r3"), so this is a ruling question, not a slip.
-  - **So:** the lead opens a separate TD, "future-year STR vs the 14 Dec ruling", with an owner check. It is **not** part of G2a. Until that TD is fixed, the STR card's `next_year` cause uses the neutral `we_check` action ("We will check this page ourselves. You do not need to do anything now."). It **never** says "upload this year's page" and never says "accepted". When the TD is fixed, the `next_year` words change by a card version bump with the owner's approval date.
+  - **So:** the lead opens a separate TD, "future-year STR vs the 14 Dec ruling", with an owner check. It is **not** part of GOP-03. Until that TD is fixed, the STR card's `next_year` cause uses the neutral `we_check` action ("We will check this page ourselves. You do not need to do anything now."). It **never** says "upload this year's page" and never says "accepted". When the TD is fixed, the `next_year` words change by a card version bump with the owner's approval date.
 - **Acceptance (tests):**
   1. `tests/test_gopal_str.py` (NEW): one test per cause in B.2 gives that cause and action.
   2. `unconfirmed` on a Semakan page → "no payment date could be read; open Maklumat Pembayaran" with the `str_portal` sample; on a dashboard → "upload the Semakan Status page"; on an undated letter → `letter_no_date`; with a blank or old `source_type` → `source_unknown`.
@@ -498,24 +530,24 @@ No student FAQ exists. There is only a short "Questions" list on the landing pag
 - **Complexity:** medium (about 14 files).
 - **Risks:** an STR state word must never sound like a decision on the bursary; Gopal must never send a family away from an approved STR (STR precedence).
 
-### G2b: the other income slots
+### GOP-04: the other income slots
 
 - **Goal:** cards and causes for payslip, EPF, income support document, birth certificate, guardianship letter, and the parent IC income advice (`income_cluster`).
 - **Scope (files):** `gopal/cards/salary_slip.json`, `epf.json`, `income_support_doc.json`, `birth_certificate.json`, `guardianship_letter.json`, `income_cluster.json` (NEW); `gopal/kinds.py`; `help_verdict.py` (birth certificate and guardianship today return `''`: they gain codes only where the code already decides something, e.g. `bc_not_own`); `views/help.py` (`IncomeClusterHelpView` gets the live-card branch, section 7); the background look (section 8.2): `gopal/look.py` job part (reads `GOPAL_LOOKS_PER_RUN` and `GOPAL_DAILY_AI_LOOKS` itself; `settings/base.py` is not touched), `management/commands/run_pending_reads.py`, `emails/ops_alerts.py`, `tests/test_gopal_look.py` (job part); web (section 8.4): `documentHelp.ts` (open the birth certificate and guardianship letter, lines 151-153; `GOPAL_AI_SLOTS`; `HELP_CACHE_VERSION`), `IncomeClusterCoach.tsx` (shows `gopal` like `ai`, never caches it), their jest tests and the `GOPAL_AI_SLOTS` drift test; tests.
-- **Untangle (approved 16 Dec 2026):** income slots read `doc_problems.coach_view` (after untangle F2b). The parent IC income advice (`income_cluster`), the birth certificate and the guardianship letter read `doc_problems.cluster_view(app, member)` and the relationship-document `coach_view`s, built in F2b; G2b adds the cards and `IncomeClusterHelpView`'s live-card branch on top and never calls `income_cluster_advice` directly. `IncomeClusterHelpView` already uses the shared first-name helper and the allow-listed `context` keys from F2b.
+- **Untangle (approved 16 Dec 2026):** income slots read `doc_problems.coach_view` (after untangle UNT-06). The parent IC income advice (`income_cluster`), the birth certificate and the guardianship letter read `doc_problems.cluster_view(app, member)` and the relationship-document `coach_view`s, built in UNT-06; GOP-04 adds the cards and `IncomeClusterHelpView`'s live-card branch on top and never calls `income_cluster_advice` directly. `IncomeClusterHelpView` already uses the shared first-name helper and the allow-listed `context` keys from UNT-06.
 - **Lead-owned step:** new codes in `vocab_engine.py`; goldens; fresh reviewer.
 - **Payslip name mismatch (212 cases):** the card says whose payslip the slot needs (which earner). Gopal can say "this payslip is in another person's name" or "the name read does not match the earner you chose". It never says the read was wrong unless the code proves it.
 - **Absorbs** the income-route causes table (goes to the owner before the build) and old Sprint A item 7 (one action per code).
 - **Acceptance (tests):** `tests/test_gopal_income.py` (NEW): one test per cause per slot; the household member named matches the slot; no amount or income ever in a reply; no route is set; three options named where a route is closed; `test_income_evidence_homes.py` and `test_income_shown.py` pass; the reviewer Guide + FAQ updated if a reviewer word changes.
 - **Build model:** Opus. **Review:** adversarial Opus. **Paid test:** about 15 kind looks (guardianship letter). **Phone check:** yes (money advice).
-- **Complexity:** large (about 30 files with the look job and the web files). If it grows past 30 files, split: G2b-1 the look job + guardianship letter + the web files, G2b-2 payslip + EPF + the rest. No lead-owned file is in scope.
+- **Complexity:** large (about 30 files with the look job and the web files). If it grows past 30 files, split: GOP-04a the look job + guardianship letter + the web files, GOP-04b payslip + EPF + the rest. No lead-owned file is in scope.
 - **Risks:** the payslip `suspect` count (317) is genuineness; Gopal says nothing about it (section 9). Guardianship has no right-kind check today; its kind comes from the AI look.
 
-### G3: bills, bank statement, and the slots with no read
+### GOP-05: bills, bank statement, and the slots with no read
 
 - **Goal:** cards for water bill, electricity bill, bank statement, photo, statement of intent, reference letter and `other`.
 - **Before build (lead):** the read-only count of uploads in the AI slots (section 6.5).
-- **Scope (files):** seven NEW cards; `gopal/kinds.py` (bills from the existing bill read); `gopal/look.py` (the AI slots join the job from G2b: one look per upload, in the job, never on a page view); web (section 8.4): `documentHelp.ts` (open the no-read slots and the bank statement in `shouldShowCoach`; add them to `GOPAL_AI_SLOTS`; `HELP_CACHE_VERSION`) and its jest tests; tests. `help_verdict.py` is not changed for bill names: `_help_utility_bill` (lines 166-174) deliberately has no name check, and that stays.
+- **Scope (files):** seven NEW cards; `gopal/kinds.py` (bills from the existing bill read); `gopal/look.py` (the AI slots join the job from GOP-04: one look per upload, in the job, never on a page view); web (section 8.4): `documentHelp.ts` (open the no-read slots and the bank statement in `shouldShowCoach`; add them to `GOPAL_AI_SLOTS`; `HELP_CACHE_VERSION`) and its jest tests; tests. `help_verdict.py` is not changed for bill names: `_help_utility_bill` (lines 166-174) deliberately has no name check, and that stays.
 - **Lead-owned step:** as above.
 - **No-read slots:** photo, statement of intent, reference letter and `other` have no read. Their kind (and cause, `picked_by: ai`) come from one AI look, and the card says what is expected. `other` has no sample: Gopal says what the student was asked for (the request text, from `request_code`) instead.
 - **Acceptance (tests):** `tests/test_gopal_bills.py`, `tests/test_gopal_no_read.py` (NEW): one per cause; `unknown` never blocks; `other` uses the request text and no sample; no bill reply asks for a name change or a profile edit; a photo, statement of intent, reference letter or `other` upload is looked at once by the job, and opening its page before the look (or over the ceiling) shows the card's slot words with no kind line, with no AI call (section 8.2); jest: those slots now ask for help, and a `none` reply for them is not cached.
@@ -523,7 +555,7 @@ No student FAQ exists. There is only a short "Questions" list on the landing pag
 - **Complexity:** medium (about 21 files with the web).
 - **Risks:** a bill in a relative's name is normal. The card says so and asks for nothing (B.4).
 
-### G4: academic slots
+### GOP-06: academic slots
 
 - **Goal:** cards for results slip, higher results (STPM and matriculation), semester result, school leaving certificate, offer letter.
 - **Scope (files):** five NEW cards; `gopal/kinds.py` (re-use `vision/schemas.py` `semester_doc_kind`, lines 112-138); `help_verdict.py`; `halatuju-web/src/messages/ta.json` (offer-letter term); tests.
@@ -538,11 +570,11 @@ No student FAQ exists. There is only a short "Questions" list on the landing pag
 - **Complexity:** large (about 15 files plus `ta.json`).
 - **Risks:** academic advice must never hint at a grade or eligibility outcome.
 
-### G5: the teach loop
+### GOP-07: the teach loop
 
 - **Goal:** Gopal learns new kinds over time, only through owner-approved card changes.
 - **Scope:** a staff list of `unknown` pages by slot with counts (staff open the page and pick or name its kind); a card-change proposal flow (a new kind becomes a card version the owner approves; nothing changes Gopal on its own); a monthly "fixed on next try" report per slot from `GopalServe`; if students stay stuck on one code, guided follow-up buttons (fixed buttons, no free chat) are proposed **as a TD only**.
-- **Files:** a staff view and page (Claude Design prototype first), a report command, tests. Exact paths are set at G5 start.
+- **Files:** a staff view and page (Claude Design prototype first), a report command, tests. Exact paths are set at GOP-07 start.
 - **Build model:** Sonnet. **Review:** fresh Sonnet. **Paid test:** none. **Phone check:** the staff page.
 - **Complexity:** medium.
 - **Risks:** the staff list shows students' pages; it uses the existing officer permissions and never a new export.
@@ -553,25 +585,25 @@ No student FAQ exists. There is only a short "Questions" list on the landing pag
 
 | Old item (2026-12-11 plan) | Now |
 |---|---|
-| Sprint A 1, 3 (Tamil replies; reply length) | G1 (hand-written card words; length is a card-writing rule) |
-| Sprint A 2 (நுழைவுக் கடிதம்) | G4 |
-| Sprint A 4, 5, 6 (grade uncertain, extra subject, pathway mismatch) | G4 |
-| Sprint A 7 (`VERDICT_ACTION`, one action per code) | Replaced by card actions, G1 onward |
-| Sprint A 8 (serve audit log) | G1 (`GopalServe`) |
-| Sprint B (STR table) | G2a |
-| Income-route causes table | G2b (owner first) |
-| "Chat 1" guided buttons | G5, as a TD only |
-| Test drafts on branch `gopal-sprintA-draft` (`docs/plans/gopal_sprintA_tests_draft.py`, `gopal_sprintB_str_tests_draft.py`) | Starting points for G4 and G2a tests |
+| Sprint A 1, 3 (Tamil replies; reply length) | GOP-01 and GOP-02 (hand-written card words; length is a card-writing rule) |
+| Sprint A 2 (நுழைவுக் கடிதம்) | GOP-06 |
+| Sprint A 4, 5, 6 (grade uncertain, extra subject, pathway mismatch) | GOP-06 |
+| Sprint A 7 (`VERDICT_ACTION`, one action per code) | Replaced by card actions, GOP-01 onward |
+| Sprint A 8 (serve audit log) | GOP-01 (`GopalServe`) |
+| Sprint B (STR table) | GOP-03 |
+| Income-route causes table | GOP-04 (owner first) |
+| "Chat 1" guided buttons | GOP-07, as a TD only |
+| Test drafts on branch `gopal-sprintA-draft` (`docs/plans/gopal_sprintA_tests_draft.py`, `gopal_sprintB_str_tests_draft.py`) | Starting points for GOP-06 and GOP-03 tests |
 
 ## 14. Tamil (definition 10)
 
 - Every Tamil word a student reads in Gopal 2.0 is card text, written by hand to the Tamil style guide. The AI writes no Tamil.
-- `profile_engine.LANGUAGE_NAMES` gains `'ta': 'Tamil'` (G1) for slots still on today's path; `_resolve_language` accepts only en/ms/ta (section 6.6).
-- The offer-letter term is நுழைவுக் கடிதம் (G4).
+- `profile_engine.LANGUAGE_NAMES` gains `'ta': 'Tamil'` (GOP-01) for slots still on today's path; `_resolve_language` accepts only en/ms/ta (section 6.6).
+- The offer-letter term is நுழைவுக் கடிதம் (GOP-06).
 
 ---
 
-## 15. Facts (G0 survey)
+## 15. Facts (GOP-00 survey)
 
 ### 15.1 Slots in the code (survey, 15-16 Dec)
 
@@ -590,7 +622,7 @@ No student FAQ exists. There is only a short "Questions" list on the landing pag
 - Gopal's hint (`help_engine.VERDICT_FIX_HINT['str_not_current']`) says a plain "Lulus" screenshot is enough and no date is needed.
 - The web copy (`en.json` `str_not_current` and the `str_portal` sample checklist) says Maklumat Pembayaran must be open with this year's payment dates.
 - The code agrees with the web copy: `income_engine/str_route._str_currency` (from line 98) gives `unconfirmed` when no date is read.
-- Every STR problem state gets the one code `str_not_current` (`STR_COACH_STATES`, `str_route.py` line 59), so Gopal cannot tell them apart. Fixed in G2a.
+- Every STR problem state gets the one code `str_not_current` (`STR_COACH_STATES`, `str_route.py` line 59), so Gopal cannot tell them apart. Fixed in GOP-03.
 
 ### 15.3 Live problem counts (read-only, 15 Dec 2026)
 
@@ -648,11 +680,11 @@ What this tells us: students get stuck most on **income pages** (STR, payslip, t
 
 ---
 
-## 16. Owner questions (G0), each with a recommendation
+## 16. Owner questions (GOP-00), each with a recommendation
 
 1. **The ids-only design and the charter (section 3a, Appendix A).** Recommend: yes. Card words are kept short: at most three sentences and the action. **ANSWERED, owner 16 Dec 2026: "a" (fixed sentences from approved cards; not the mixed AI-sentence option). The charter words are approved with the card tables (question 2).**
-2. **The card words (Appendix B, English first; Malay and Tamil written after, the Tamil by hand).** Recommend: approve table by table, as with the STR table of 10 Dec. **ANSWERED, owner 16 Dec 2026: OK (table by table, in G0).**
-3. **An ids-only OCR lookup for older back-of-card pages (section 11).** **Moved out, owner 16 Dec 2026:** the MyKad kind now comes from stored fields only, so Gopal makes no OCR lookup in G1. No decision is needed.
+2. **The card words (Appendix B, English first; Malay and Tamil written after, the Tamil by hand).** Recommend: approve table by table, as with the STR table of 10 Dec. **ANSWERED, owner 16 Dec 2026: OK (table by table, in GOP-00).**
+3. **An ids-only OCR lookup for older back-of-card pages (section 11).** **Moved out, owner 16 Dec 2026:** the MyKad kind now comes from stored fields only, so Gopal makes no OCR lookup in GOP-01 or GOP-02. No decision is needed.
 4. **What a MyKad back shows after the read fix (section 12.1).** **Moved out, owner 16 Dec 2026: Gopal changes no chip; the MyKad back is a genuineness bug, TD-1162.** Gopal says "upload the front" and the chips stay as they are today.
 5. **Other cards Gopal names as "not a MyKad".** Recommend: driving licence, passport, student card; anything else is `unknown`. **ANSWERED, owner 16 Dec 2026: OK as recommended.**
 6. **A MyKad whose IC number and name both differ from the profile.** Recommend: "Upload your own MyKad", with no profile edit. (When the name matches and only the number differs, the code already says the number read badly, `ic_nric_misread`, so that case needs no question.) **ANSWERED, owner 16 Dec 2026: OK as recommended.**
@@ -660,15 +692,15 @@ What this tells us: students get stuck most on **income pages** (STR, payslip, t
 8. **One more Cloud Scheduler job (the 180-day purge of the Gopal log, free tier).** Recommend: yes. (The AI look needs no new job: it runs inside the existing document-read job.) **ANSWERED, owner 16 Dec 2026: yes.**
 9. **Sample and genuineness notices (section 9).** Today the web already tells a student "This looks like a sample" and "doesn't look like a genuine official document" (the H9 design). Gopal cannot hide that without changing H9.
    - **(a) Recommended:** keep H9 as it is. Gopal says the same plain thing ("This looks like a sample, not your own ... Upload your own ...") but never says WHY and never names what we check. An STR page we could not check (our outage) always gets "We will check this page ourselves", never "this is not an STR page".
-   - **(b) Alternative:** hide it everywhere: a sample, a suspect page and a plain wrong page all look exactly the same to the student, in Gopal, in the web and in the data sent to the browser. This reverses H9 and adds about 6 files to G1.
+   - **(b) Alternative:** hide it everywhere: a sample, a suspect page and a plain wrong page all look exactly the same to the student, in Gopal, in the web and in the data sent to the browser. This reverses H9 and adds about 6 files to GOP-01 and GOP-02.
    - The plan is built for (a). **ANSWERED, owner 16 Dec 2026: (a).**
 10. **A daily ceiling on Gopal's AI looks (section 8.2).** Gopal looks at a page with the AI only for the slots the code cannot judge (guardianship letter, bank statement, photo, statement of intent, reference letter, `other`), once per upload. Recommend: at most **200 looks a day and 25 in any one run** of the 15-minute job, with an email to the owner at 80% and when it is reached. Pages over the ceiling wait for the next day; nothing is lost, and the student still sees the slot's own advice and sample meanwhile. **ANSWERED, owner 16 Dec 2026: yes (200 a day, 25 a run, emails at 80% and 100%).**
 
 Re-checked in round 3 against `docs/decisions.md` (13 to 16 Dec 2026) and the memory rules index. The old question 4 ("if v1.1 goes live, accept a red chip") is dropped: the v1.1 rows already score the live Identity card (P2b2, 10 Dec) and the KEY document v1.4 already rules that a must-have value that cannot be read is red; question 4 was then moved out on 16 Dec (Gopal changes no chip; TD-1162). No other question is answered by a ruling: the 15 Dec ruling 1A allows Gopal to see more than this plan uses, so question 1 still asks the owner to approve the narrower ids-only design; questions 5 to 8 and 10 have no ruling (question 3 is moved out); question 9 (H9) has none either.
 
-Questions dropped in this revision: `next_year` (the 14 Dec ruling stands; the code does not match it yet, so it goes to a separate lead TD with its own owner check, and Gopal stays neutral until then, section G2a); `whole_card` (advice only, never ticked); the banned-word list (now a test on card words only); the payslip `suspect` count (section 9 already rules it out); the bank-statement build model (Opus, by the standing money rule); the payslip employer (the read has it, so it is checked); the three-sentence limit (folded into question 1); "salary route" wording (wrong framing: the 13 Dec ruling gives three options, and the cards name all three).
+Questions dropped in this revision: `next_year` (the 14 Dec ruling stands; the code does not match it yet, so it goes to a separate lead TD with its own owner check, and Gopal stays neutral until then, section GOP-03); `whole_card` (advice only, never ticked); the banned-word list (now a test on card words only); the payslip `suspect` count (section 9 already rules it out); the bank-statement build model (Opus, by the standing money rule); the payslip employer (the read has it, so it is checked); the three-sentence limit (folded into question 1); "salary route" wording (wrong framing: the 13 Dec ruling gives three options, and the cards name all three).
 
-Questions kept for later phases: the income-route words for `income_doc_needs_approver` and the relationship causes (G2b, from the income-route table).
+Questions kept for later phases: the income-route words for `income_doc_needs_approver` and the relationship causes (GOP-04, from the income-route table).
 
 ---
 
@@ -790,7 +822,7 @@ Action text below is the English draft. ms and ta follow after approval. Read-fi
 | `sample_page` | `sample_document` | `upload_own_str` | This looks like a sample, not your own STR page. Upload your own Semakan Status page, like the example. (No checklist; no reason given.) |
 | `rejected` | `rejected` | `three_options` | (as above) |
 | `old_year` | `stale` | `this_year_page` | This page is from {year}. Upload this year's Semakan Status page with Maklumat Pembayaran open. |
-| `next_year` | `future` | `we_check` | We will check this page ourselves. You do not need to do anything now. (Neutral until the lead TD "future-year STR vs the 14 Dec ruling" is fixed, section G2a. Never "upload this year's page", never "accepted".) |
+| `next_year` | `future` | `we_check` | We will check this page ourselves. You do not need to do anything now. (Neutral until the lead TD "future-year STR vs the 14 Dec ruling" is fixed, section GOP-03. Never "upload this year's page", never "accepted".) |
 | `unclear` | `unreadable` | `clear_screenshot` | Take a clear screenshot of the Semakan Status page, with the status showing. |
 | `reading_later` | our read was put off (`read_deferred`; code `str_reading_later`, checked first) | `nothing_now` | We have your page and will read it soon. You do not need to upload it again. |
 | `unknown_page` | kind `unknown` | `see_sample` | (the `unknown` words) |
@@ -824,8 +856,8 @@ Rules kept: a suspect page is never called suspect and no reason is given; an un
 | `wrong_page` (genuineness) | genuineness `wrong_doc` | `upload_payslip` | Same words as `wrong_page`; no checklist. |
 | `sample_page` | `sample_document` | `upload_own_payslip` | This looks like a sample, not a real payslip. Upload the payslip of {member}, like the example. (No checklist; no reason given.) |
 | `unclear` | `unreadable` | `retake_clear` | Take a sharp photo of the whole payslip so the name and month show. |
-| `needs_approver` | `income_doc_needs_approver` | `approver` | (owner words from the income-route table, G2b) |
-| `relationship` | `income_relationship_mismatch`, `income_rel_doc_needed` | `rel_doc` | (owner words from the income-route table, G2b) |
+| `needs_approver` | `income_doc_needs_approver` | `approver` | (owner words from the income-route table, GOP-04) |
+| `relationship` | `income_relationship_mismatch`, `income_rel_doc_needed` | `rel_doc` | (owner words from the income-route table, GOP-04) |
 | `unknown_page` | kind `unknown` | `see_sample` | (the `unknown` words) |
 
 **Fills:** `first_name`, `member`, `sample`.
@@ -877,19 +909,19 @@ Causes: `other_address` (25), `wrong_page` (plain and genuineness), `sample_page
 | 4 | OCR excerpt privacy. | No OCR text is sent at all; `excerpt_for` dropped. Only an optional ids-only lookup remained (dropped 16 Dec). Sections 6.1, 11. |
 | 5 | `?lang=` injection. | Only en/ms/ta accepted (also fixes `_resolve_language` for the old path); the code is stored; the language never enters a prompt. Section 6.6. |
 | 6 | "One paid call per upload" was false. | One model, no cascade; the result is stored per document + read stamp + card version, with a 1-hour negative entry; most slots never call the AI. Sections 6.5, 8.2. **Superseded in round 2 (item 1): kept in the `GopalLook` table, made by a job.** |
-| 7 | STR card wording and missing causes. | Never "closed"; added `letter_no_date`, `source_unknown`, `reading_later`; `next_year` informational (14 Dec) after a lead code check; actions name all three income options. Section G2a, B.2. **Round 2: `next_year` now neutral `we_check` behind a lead TD; `reading_later` made reachable.** |
+| 7 | STR card wording and missing causes. | Never "closed"; added `letter_no_date`, `source_unknown`, `reading_later`; `next_year` informational (14 Dec) after a lead code check; actions name all three income options. Section GOP-03, B.2. **Round 2: `next_year` now neutral `we_check` behind a lead TD; `reading_later` made reachable.** |
 | 8 | MyKad read fixes. | One filter on `candidates` covers all three fallbacks; reuses `_ADDRESS_LABEL_TOKENS`; back detection from back words AND no front words (snapshots show back words on both-sides pages); side stored at read time; before/after name-read rate on 89 snapshots; `MYKAD_READER_VERSION`. Section 12.1. **Moved out 16 Dec 2026: the reader fix is no longer part of Gopal (TD-1162).** |
 | 9 | Replay work had no owner. | A lead-owned step in every phase: `vocab_engine.py`, `rulings.py`/`adapters.py`, a34 goldens, fresh reviewer. Section 12. |
-| 10 | Bill `name_mismatch` causes contradicted the code. | Bill name causes dropped; the name item's label says a family member's bill is fine; no profile action. B.4, B.5, G3. |
+| 10 | Bill `name_mismatch` causes contradicted the code. | Bill name causes dropped; the name item's label says a family member's bill is fine; no profile action. B.4, B.5, GOP-05. |
 | 11 | No flag or rollback per phase. | `GOPAL_V2_SLOTS` allow-list; card version in every key; check order stated (parent `ic_back_side` before `income_cluster_advice`). Section 8.3. |
-| 12 | Minor: log once; `fixed_on_next_try` hook; "if asked" charter line; web drift test; no chip imports. | One row per document + code + card version; `serve_log.mark_next_try` from the upload path; "if asked" moved to a future guard; drift test grows with STR causes (G2a); no Gopal module imports a chip module (test). Sections 4, 9, 10, G2a. |
+| 12 | Minor: log once; `fixed_on_next_try` hook; "if asked" charter line; web drift test; no chip imports. | One row per document + code + card version; `serve_log.mark_next_try` from the upload path; "if asked" moved to a future guard; drift test grows with STR causes (GOP-03); no Gopal module imports a chip module (test). Sections 4, 9, 10, GOP-03. |
 | Q | Owner questions already answered or wrongly framed. | `next_year`, `whole_card`, nric (now only "both differ"), and "salary route" framing removed or reframed. Section 16. |
 
 ### FAQ review cross-items (16 Dec 2026, from the student FAQ plan review)
 
 | # | Item | How it was fixed |
 |---|---|---|
-| a | Route ownership: one route, list and detail. | G1 owns `GET /api/scholarship/slot-cards/` and `/slot-cards/<card_id>/`; lang en/ms/ta only, never echoed; throttle scope `faq_public`; `Cache-Control` 5 minutes, lang in the cache key; the FAQ only consumes it. Section 5.3, G1 scope and test 14. |
+| a | Route ownership: one route, list and detail. | GOP-01 owns `GET /api/scholarship/slot-cards/` and `/slot-cards/<card_id>/`; lang en/ms/ta only, never echoed; throttle scope `faq_public`; `Cache-Control` 5 minutes, lang in the cache key; the FAQ only consumes it. Section 5.3, GOP-01 scope and test 14. |
 | b | The public reply is an allow-list. | `{card_id, slots, version, purpose, must_show[{id,label}] (speakable only), actions[{text}], samples[{path,shows}], faq_id}`; a marker test proves no cause ids, kind ids, `how_known`, `hint`, `proof` or `speakable: false` items; the FAQ never reads the serve log. Section 5.3. |
 | c | Who writes `faq_id`. | The G-phase builder who builds the card writes `faq-upload-<card_id>` from version 1.0.0; any later change is a version and pin bump with the owner's approval date. Section 5.2. |
 
@@ -898,16 +930,16 @@ Causes: `other_address` (25), `wrong_page` (plain and genuineness), `sample_page
 | # | Finding | How it was fixed |
 |---|---|---|
 | 1 | BLOCKER: the 7-day cache is a 300-entry database cache shared with the throttles; a miss on a page view pays again; a card bump re-keys everything. | Confirmed (`production.py` lines 49-53). Looks are kept in a new table `GopalLook` (document + digest of the kind list), made once per upload by a background step in the existing read job, never on a page view. A re-read, a words-only card bump, a charter bump or a model change make no new look. Failures are kept and retried once after 24 hours. Daily ceiling `GOPAL_DAILY_AI_LOOKS` (200) with an email at 80% and 100%. Sections 4, 6.5, 7, 8.2, OWNER question 10. One refinement: the read stamp is not in the key, because the AI sees only the page image, which a re-read does not change. |
-| 2 | MAJOR: no-read slots never reach Gopal (empty verdict → `source: 'none'`). | Confirmed (`views/help.py` lines 30-33). The view asks Gopal before that early return for live-card slots; the job makes one look per upload; a page view only reads it, and with no look yet returns `source: 'none'` as today. Sections 6.5, 7, 8.2, G1 test 12, G3 tests. |
+| 2 | MAJOR: no-read slots never reach Gopal (empty verdict → `source: 'none'`). | Confirmed (`views/help.py` lines 30-33). The view asks Gopal before that early return for live-card slots; the job makes one look per upload; a page view only reads it, and with no look yet returns `source: 'none'` as today. Sections 6.5, 7, 8.2, GOP-01 and GOP-02 test 12, GOP-05 tests. |
 | 3 | MAJOR: the byte-identical twin rule hides nothing (raw verdict sent; H9 serializer and web already disclose). | Confirmed (`views/help.py` lines 50, 67; `serializers/documents.py` lines 279-300; `documentHelp.ts` line 60; `en.json` lines 1507, 1700, 1703). Twin rule dropped. Planned for option (a): accept H9; a `sample_page` cause per card; never say why, never name a marker; `unscored` gets `we_check`, never wrong-page words. Option (b) is the alternative in OWNER question 9. Sections 4, 9, B.1-B.5. |
-| 4 | MAJOR: future-year STR conflict is live. | Traced (section 15.6, G2a). The live Income card marks it down (red Year chip, 3 points, Probable at best) but does not block it on its own; `str_not_breached` and the coach treat it as breached. Kept behind a separate lead TD with an owner check; until then `next_year` uses the neutral `we_check`. B.2. |
-| 5 | MAJOR: `reading_later` is unreachable. | Confirmed (`str_route.py` line 353; `help_verdict.py` lines 140-163). G2a adds a first check `read_deferred(vf)` → code `str_reading_later`, before the member path; tests for the student and a household member; code registered in the lead-owned step. G2a, section 8.3, B.2. |
-| 6 | MINOR: `faq_public` defined twice. | G1 owns it in one place: the class in `halatuju/throttling.py`, the rate in `settings/base.py`. The FAQ plan uses it only. Section 5.3, section 7, G1 test 14. **Superseded in round 3 (M1): the rate sits on the class; `base.py` gains no line.** |
-| 7 | MAJOR (FAQ plan): the banned-word list lives only in plan A's test. | G1 builds `gopal/banned_words.json` + `gopal/banned_words.py`; both anti-cheat tests import it. Sections 7, 8.1, G1 test 5. |
+| 4 | MAJOR: future-year STR conflict is live. | Traced (section 15.6, GOP-03). The live Income card marks it down (red Year chip, 3 points, Probable at best) but does not block it on its own; `str_not_breached` and the coach treat it as breached. Kept behind a separate lead TD with an owner check; until then `next_year` uses the neutral `we_check`. B.2. |
+| 5 | MAJOR: `reading_later` is unreachable. | Confirmed (`str_route.py` line 353; `help_verdict.py` lines 140-163). GOP-03 adds a first check `read_deferred(vf)` → code `str_reading_later`, before the member path; tests for the student and a household member; code registered in the lead-owned step. GOP-03, section 8.3, B.2. |
+| 6 | MINOR: `faq_public` defined twice. | GOP-01 owns it in one place: the class in `halatuju/throttling.py`, the rate in `settings/base.py`. The FAQ plan uses it only. Section 5.3, section 7, GOP-01 test 14. **Superseded in round 3 (M1): the rate sits on the class; `base.py` gains no line.** |
+| 7 | MAJOR (FAQ plan): the banned-word list lives only in plan A's test. | GOP-01 builds `gopal/banned_words.json` + `gopal/banned_words.py`; both anti-cheat tests import it. Sections 7, 8.1, GOP-01 and GOP-02 test 5. |
 | R3-a | Does the name filter drop real names with NEGARA? | No: both filters drop a line only when every word is card print (`all(...)`). A test pins a made-up name with NEGARA. JABATAN not added (birth certificates only). Section 12.1. **Moved out 16 Dec 2026 with the reader fix.** |
 | R3-b | Is `MYKAD_READER_VERSION` registered; does a bump re-read? | It is a stamp listed in `_NOT_A_MODEL_VERSION` like SLIP and BC (the census test forces it). Nothing re-reads on a version change; a test pins that. **Moved out 16 Dec 2026 with the reader fix.** |
 | R3-c | Does the `vision/ic.py` change need an `ic` genuineness bump? | No: the `ic` model's files (`model_table.py` lines 95-97) do not include `vision/ic.py` or `vision/mykad.py`. Section 12.1. **Moved out 16 Dec 2026 with the reader fix.** |
-| R3-d | Lead-owned files in builder scope; phase sizes. | None of `rulings.py`, `adapters.py`, `eval/replay/settings.py`, `prediction_metrics.py`, `ai_score.py`, `verdict_context.py` (or `vocab_engine.py`) is in any builder scope. G1 about 38 files (split rule at 40), G2b about 25 (split at 30), the rest under 20. |
+| R3-d | Lead-owned files in builder scope; phase sizes. | None of `rulings.py`, `adapters.py`, `eval/replay/settings.py`, `prediction_metrics.py`, `ai_score.py`, `verdict_context.py` (or `vocab_engine.py`) is in any builder scope. the engine-plus-IC sprint (now GOP-01 and GOP-02) about 38 files (split rule at 40), GOP-04 about 25 (split at 30), the rest under 20. |
 
 Round 1 items still open after round 2, now closed: 3 (twins → option (a)), 6 and 11 (cache → `GopalLook` table), 7 (`reading_later` reachable; `next_year` neutral behind the lead TD). Round 1 item 8 checked in round 3 (above).
 
@@ -915,15 +947,15 @@ Round 1 items still open after round 2, now closed: 3 (twins → option (a)), 6 
 
 | # | Finding | How it was fixed |
 |---|---|---|
-| M1 | `settings/base.py` has no room. | Confirmed: 631 lines, ledger cap 611, allowance 20. No phase adds a line. `GOPAL_V2_SLOTS`, `GOPAL_LOOKS_PER_RUN` and `GOPAL_DAILY_AI_LOOKS` are read in `gopal/` (setting, else env, else default); `FaqPublicRateThrottle` sets `rate = '120/min'` on the class. The FAQ plan was changed to match (its F2a scope and review log). Sections 4, 5.3, 7, G1 test 14, G2b, 15.6. |
-| M2 | The help_engine hand-off cannot work: the view's throttle and `help_cache` (no document, 6-hour AI cache) sit in front of it. | Confirmed (`views/help.py` lines 30-67; `help_cache.py`). The view calls `gopal.serve.generate` directly for live-card slots, before the early return, the throttle and the cache, and returns `source: 'gopal'`. `help_engine.py` is not changed in G1, so the firewall test stays as it is. Sections 7, G1 tests 10 and 12. |
-| M3 | The web cannot show a Gopal reply and would keep stale ones. | Confirmed (`DocumentHelpCoach.tsx` lines 115, 127; `documentHelp.ts` lines 286, 294, 307; `lib/api/documents.ts` line 552). New section 8.4: `source: 'gopal'` renders, is never cached in the browser; `HELP_CACHE_VERSION` raised per go-live; web files added to G1b, G2a, G2b, G3. **Partly disputed:** no look stamp in the document data, because `serializers/documents.py` is 597 of 600 lines; not caching Gopal replies does the same job. |
-| M4 | `str_reading_later` would hide `income_ic_needed`, and the web never asks for an STR in state `'unknown'`. | Confirmed (`help_verdict.py` lines 141-163; `str_route.py` lines 351-352; `documentHelp.ts` lines 139-141). Order: STR states → `income_ic_needed` → `str_reading_later` → `approval_coach`. A separate web gate for `'unknown'`; `STR_COACH_STATES` unchanged. Sections 8.3, G2a test 3. |
-| M5 | The layout path in `ocr.py` brings the back-of-card name back. | Confirmed (`ocr.py` lines 159-169; `mykad.py` lines 423-437). `extract_mykad` keeps the name blank on a back page; `_name_part_line` drops `_MYKAD_BACK_TOKENS`; a word-box test; `ocr.py` in G1b (no model bump). **Moved out 16 Dec 2026 with the reader fix.** |
+| M1 | `settings/base.py` has no room. | Confirmed: 631 lines, ledger cap 611, allowance 20. No phase adds a line. `GOPAL_V2_SLOTS`, `GOPAL_LOOKS_PER_RUN` and `GOPAL_DAILY_AI_LOOKS` are read in `gopal/` (setting, else env, else default); `FaqPublicRateThrottle` sets `rate = '120/min'` on the class. The FAQ plan was changed to match (its FAQ-01 scope and review log). Sections 4, 5.3, 7, GOP-01 test 14, GOP-04, 15.6. |
+| M2 | The help_engine hand-off cannot work: the view's throttle and `help_cache` (no document, 6-hour AI cache) sit in front of it. | Confirmed (`views/help.py` lines 30-67; `help_cache.py`). The view calls `gopal.serve.generate` directly for live-card slots, before the early return, the throttle and the cache, and returns `source: 'gopal'`. `help_engine.py` is not changed in GOP-01, so the firewall test stays as it is. Sections 7, GOP-01 tests 10 and 12. |
+| M3 | The web cannot show a Gopal reply and would keep stale ones. | Confirmed (`DocumentHelpCoach.tsx` lines 115, 127; `documentHelp.ts` lines 286, 294, 307; `lib/api/documents.ts` line 552). New section 8.4: `source: 'gopal'` renders, is never cached in the browser; `HELP_CACHE_VERSION` raised per go-live; web files added to GOP-02, GOP-03, GOP-04, GOP-05. **Partly disputed:** no look stamp in the document data, because `serializers/documents.py` is 597 of 600 lines; not caching Gopal replies does the same job. |
+| M4 | `str_reading_later` would hide `income_ic_needed`, and the web never asks for an STR in state `'unknown'`. | Confirmed (`help_verdict.py` lines 141-163; `str_route.py` lines 351-352; `documentHelp.ts` lines 139-141). Order: STR states → `income_ic_needed` → `str_reading_later` → `approval_coach`. A separate web gate for `'unknown'`; `STR_COACH_STATES` unchanged. Sections 8.3, GOP-03 test 3. |
+| M5 | The layout path in `ocr.py` brings the back-of-card name back. | Confirmed (`ocr.py` lines 159-169; `mykad.py` lines 423-437). `extract_mykad` keeps the name blank on a back page; `_name_part_line` drops `_MYKAD_BACK_TOKENS`; a word-box test; `ocr.py` in GOP-02 (no model bump). **Moved out 16 Dec 2026 with the reader fix.** |
 | m1 | The MyKad back fix changes chips the student sees. | Confirmed for the document row (red → amber, `doc_chips_identity.py` line 36). **Partly disputed:** the live Identity card's points and band do **not** change: the Name is red at 3 points before and after (`card_chips.py` line 86 → `doc_chips_identity.py` lines 65-71; `card_points.py` lines 39, 47); only the reason changes. Written plainly in section 12.1; KEY document amendment as a lead step; golden test 13; card-back upload in the phone check; OWNER question 4 replaced. **Moved out 16 Dec 2026: Gopal changes no chip.** |
 | P1 | No cap per run; a kind-list change could fire many looks at once. | `GOPAL_LOOKS_PER_RUN` (25) besides the daily 200; newest uploads first; a kind-list change keeps old rows and serves a kind still on the card. Section 8.2. |
-| P2 | What the student sees before the look and at the ceiling. | The card's words the code can prove, with no kind line and never the `unknown` words; the ceiling is not mentioned to the student. Sections 4, 6.5, 8.2, G3 tests. |
-| Split | G1 over 40 files. | G1a (engine, dark, about 36 files) and G1b (IC card, MyKad kind rule, purge, web; about 22 after the reader fix moved out). No lead-owned file in any builder scope. Section 12. |
+| P2 | What the student sees before the look and at the ceiling. | The card's words the code can prove, with no kind line and never the `unknown` words; the ceiling is not mentioned to the student. Sections 4, 6.5, 8.2, GOP-05 tests. |
+| Split | The single engine-plus-IC sprint over 40 files. | GOP-01 (engine, dark, about 36 files) and GOP-02 (IC card, MyKad kind rule, purge, web; about 22 after the reader fix moved out). No lead-owned file in any builder scope. Section 12. |
 | Q | Owner questions re-checked against `docs/decisions.md` 13-16 Dec and the rules index. | Old question 4 dropped (already ruled); new question 4 on the visible change, since moved out (16 Dec: Gopal changes no chip; TD-1162). Each question has at most two options and a recommendation. Section 16. |
 
 ### Owner direction (16 Dec 2026)
