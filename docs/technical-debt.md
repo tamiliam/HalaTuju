@@ -857,6 +857,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1243** - The admin NRIC check and the student-side age reading disagree on a current-year later date - low
 - **TD-1244** - A round code skips the round's own is_active check - low
 - **TD-1245** - A round code and a programme code are not checked to agree - low
+- **TD-1375** - slotForDoc ignores a document's request code, so an in-programme semester slip takes an unrelated pre-award slot's "Allow more uploads" line - low
 - ~~**TD-1315** - An emptied optional slot with no Missing row still has no "Allow more uploads" button - low~~ **Closed per the body (fixed 2026-12-17, batch 62).**
 
 ### Clusters worth doing as one job
@@ -13062,6 +13063,10 @@ Owner ruling the same day (`docs/decisions.md`, commit 46bb69f35): "confirm it a
 **Raised 2026-12-17, batch 52 (left over from TD-1154); not fixed.** TD-1154 hangs the limit line on Missing rows. A slot that has no Missing row (an optional document, such as a photo, removed at its limit; a household-level income-support slot when the Missing row asks for a member's evidence; a slot an officer's request opened, which has its own request code; a former earner's parent IC slot after the earner changed; or a former earner's STR slot (after consent)) is still served by `slot_overview` and still takes a grant, but the drawer draws it nowhere. **Fix idea:** after the Missing rows, list any served slot at its limit that no row has claimed (the drawer's `claimed` set) in one short "Empty slots" block with the same `AllowMoreRow`; test that a removed photo slot at its limit shows the link. *(A - S)*
 
 **Fixed 2026-12-17 (batch 62), web only.** After its groups the drawer lists every served slot that no live copy carries and no row claimed, and that `AllowMoreRow` would draw (`drawsLine`: open to a grant, at its limit or granted before), in one "Other upload slots" block (`view/AllowMoreOther.tsx`: `otherSlots`, `otherLines`, `OtherUploadSlots`). Each line is named by its paper and member ("Father's IC"); a request slot adds the officer's own words (cut to 60 characters) or "Officer's request"; names that still repeat are numbered. The grant posts the slot as served. A request slot at its limit that still has a live copy is listed too (a document row cannot name its request code). Proof: `AllowMoreOtherSlots.test.tsx` (20 tests, 15 fail on the old code) and seven `AllowMoreEmptySlot.test.tsx` cases that now find the slot in the block (all seven fail on the old code).
+
+### [TD-1375] slotForDoc ignores a document's request code, so an in-programme semester slip takes an unrelated pre-award slot's line - Low
+
+**Raised 2026-12-17, from the batch 62 review; not fixed.** `AllowMoreRow.tsx` `slotForDoc` (line 44) finds a document's slot by doc type and member only, and takes the slot whose `request_code` is empty (line 48); the document's own request code is never read. A semester slip an officer's request opened for the in-programme stage (request code `in_programme`) sitting next to a pre-award `semester_result` slot therefore takes that unrelated pre-award slot's "Allow more uploads" line, so a grant on that line opens the wrong slot. **Fix idea:** have `slotForDoc` (and the `liveSlotKeys` caller at line 61) match the document's request code to the slot's before falling back to the empty-code slot, with a test beside `AllowMoreOtherSlots.test.tsx`.
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 

@@ -5604,7 +5604,7 @@
         "paperOf": "{doc} — {paper}",
         "noMember": "No member named",
         "otherTitle": "Other upload slots",
-        "otherNote": "Documents not shown above that have used up their uploads, or were given more.",
+        "otherNote": "Upload slots no row above carries.",
         "request": "Officer's request",
         "requestOf": "Officer's request: {what}",
         "nth": "{doc} ({n})",

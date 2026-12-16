@@ -35,7 +35,13 @@ export function otherSlots(data: AllowMoreSlots | null, live: Set<string>, claim
 }
 
 /** The officer's words, cut to a short line. */
-const clip = (s: string) => { const c = Array.from(s.replace(/\s+/g, ' ').trim()); return c.length > 60 ? `${c.slice(0, 59).join('')}…` : c.join('') }
+export const clip = (s: string) => {
+  const text = s.replace(/\s+/g, ' ').trim()
+  // Grapheme clusters, so a Tamil vowel sign is never cut from its consonant; code points where Intl.Segmenter is missing.
+  const Seg = (Intl as unknown as { Segmenter?: new (l: string, o: { granularity: string }) => { segment(t: string): Iterable<{ segment: string }> } }).Segmenter
+  const c = Seg ? Array.from(new Seg('und', { granularity: 'grapheme' }).segment(text), (x) => x.segment) : Array.from(text)
+  return c.length > 60 ? `${c.slice(0, 59).join('')}…` : c.join('')
+}
 
 /** Each slot's line name: its paper and member; a request slot adds the officer's words: the slot's served
  *  `prompt` first (an accepted request leaves the case detail), then the case's open request (or "Officer's

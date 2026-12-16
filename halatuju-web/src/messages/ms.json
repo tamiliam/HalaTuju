@@ -5604,7 +5604,7 @@
         "paperOf": "{doc} — {paper}",
         "noMember": "Tiada ahli dinamakan",
         "otherTitle": "Slot muat naik lain",
-        "otherNote": "Dokumen yang tidak ditunjukkan di atas yang telah habis muat naiknya, atau telah diberi muat naik tambahan.",
+        "otherNote": "Slot muat naik yang tiada baris di atas.",
         "request": "Permintaan pegawai",
         "requestOf": "Permintaan pegawai: {what}",
         "nth": "{doc} ({n})",

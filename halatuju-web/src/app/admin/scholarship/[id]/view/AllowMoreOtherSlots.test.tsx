@@ -12,6 +12,7 @@ import { DocumentsDrawer } from './DocumentsDrawer'
 import * as adminApi from '@/lib/admin-api'
 import type { AdminScholarshipDetail, AllowMoreSlots } from '@/lib/admin-api'
 import en from '@/messages/en.json'
+import { clip } from './AllowMoreOther'
 
 jest.mock('@/lib/admin-api')
 jest.mock('@/lib/i18n', () => ({ useT: () => ({ t: (k: string) => k, locale: 'en' }) }))
@@ -226,5 +227,27 @@ describe('the block draws only what the server serves', () => {
       canWrite={false} setViewerDoc={() => {}} doReRunVision={() => {}} />)
     expect(api.getAllowMoreSlots).not.toHaveBeenCalled()
     expect(screen.queryByTestId('allow-more-other')).toBeNull()
+  })
+
+  describe('clip cuts the officer\'s words on whole letters', () => {
+    const tamil = 'தயவுசெய்து உங்கள் தந்தையின் முதலாளியிடமிருந்து பெற்ற மாதச் சம்பளக் கடிதத்தின் தெளிவான நகலைப் பதிவேற்றவும்'
+    const lone = /[\u0BBE-\u0BCD\u0BD7]/
+    const check = () => {
+      const out = clip(tamil)
+      expect(out.endsWith('…')).toBe(true)
+      // A whole cluster may itself end in a vowel sign (கொ); what must never happen is a cut that starts the
+      // last piece with a sign, or one that is not a grapheme boundary of the original.
+      const segs = Array.from(new (Intl as unknown as { Segmenter: new (l: string, o: object) => { segment(t: string): Iterable<{ segment: string }> } })
+        .Segmenter('und', { granularity: 'grapheme' }).segment(tamil), (x) => x.segment)
+      expect(out.slice(0, -1)).toBe(segs.slice(0, 59).join(''))
+      expect(lone.test(segs[59][0])).toBe(false)
+    }
+    it('with Intl.Segmenter', () => { expect(typeof (Intl as { Segmenter?: unknown }).Segmenter).toBe('function'); check() })
+    it('without Intl.Segmenter it still cuts with an ellipsis', () => {
+      const real = (Intl as { Segmenter?: unknown }).Segmenter
+      ;(Intl as { Segmenter?: unknown }).Segmenter = undefined
+      try { const out = clip(tamil); expect(out.endsWith('…')).toBe(true); expect(Array.from(out).length).toBe(60) }
+      finally { (Intl as { Segmenter?: unknown }).Segmenter = real }
+    })
   })
 })
