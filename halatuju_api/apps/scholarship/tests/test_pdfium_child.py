@@ -333,7 +333,7 @@ class ThePerDocumentBudget(SimpleTestCase):
 
     def test_a_render_op_with_no_pages_is_refused_without_a_child(self):
         # TD-1129: a malformed op is the failed-child answer (None), not a KeyError out of `ask`; no child starts,
-        # the budget reserved for it is refunded and the caller is not told it was our fault.
+        # it is refused before the budget step (no budget row is opened) and the caller is not told it was our fault.
         digest = pdfium_run.hashlib.sha256(DRAWN).digest()
         for op in ({'op': 'render'}, {'op': 'render', 'scale': pdf_pages._scale_args()}):
             with self.subTest(op=op):
@@ -344,8 +344,23 @@ class ThePerDocumentBudget(SimpleTestCase):
                     self.assertIsNone(pdfium_run.ask(DRAWN, [op], failed=failed))
                 run.assert_not_called()
                 self.assertEqual(failed, [])
-                self.assertEqual(pdfium_run._BUDGET[digest][0], 0.0)
+                self.assertNotIn(digest, pdfium_run._BUDGET)
                 self.assertTrue(any('pdfium op malformed' in m for m in logs.output), logs.output)
+
+    def test_a_malformed_op_beside_a_good_one_leaves_the_good_answer_unremembered(self):
+        # TD-1129 review: one call with a good op and a malformed op is refused whole before the memo, so the good
+        # op is never remembered as None for these bytes; asked again alone, it gets the child's real answer.
+        good, bad = {'op': 'count'}, {'op': 'render'}
+        calls = []
+        with patch.object(pdfium_run, '_run_child', _fake_child(0.5, calls)):
+            with self.assertLogs('apps.scholarship.pdfium_run', 'WARNING'):
+                self.assertIsNone(pdfium_run.ask(DRAWN, [good, bad]))
+            self.assertEqual(calls, [])
+            key = pdfium_run._memo_key(pdfium_run.hashlib.sha256(DRAWN).digest(), good)
+            self.assertNotIn(key, pdfium_run._MEMO)
+            self.assertEqual(pdfium_run.ask(DRAWN, [good]), [{'count': 1}])
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(pdfium_run._MEMO[key], ({'count': 1},))
 
 
 class TheSlotWait(SimpleTestCase):

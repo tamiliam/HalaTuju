@@ -24,9 +24,9 @@ All notable changes to this project will be documented in this file.
 
 ### Batch 30 (2026-12-16, branch td/batch-30, not live)
 
-- fix: TD-1129 (batch 30) a pdfium op the output cap cannot size (a render with no pages) is refused in `pdfium_run._spawn` before any child starts: the failed-child answer (None), not a KeyError out of `ask`. Test `test_a_render_op_with_no_pages_is_refused_without_a_child`.
+- fix: TD-1129 (batch 30) a pdfium op the output cap cannot size (a render with no pages) is refused at the top of `pdfium_run.ask`, before the memo and the budget: the failed-child answer (None), not a KeyError, and a good op in the same call is never remembered as None (batch 30 review). Tests `test_a_render_op_with_no_pages_is_refused_without_a_child`, `test_a_malformed_op_beside_a_good_one_leaves_the_good_answer_unremembered`.
 - fix: TD-1130 (batch 30) `pdfium_run.ask` books a child killed past its limit at no less than that limit, so a coarse clock cannot leave the budget a hair unspent. Test `test_a_killed_child_is_booked_its_whole_limit_even_when_the_clock_reads_short`; the TD-1123 test's kill-booking wrapper removed, so it checks the real booking.
-- docs: TD-1129 and TD-1130 (batch 30) `pdfium_run.py` feeds the `results_doc` and `offer_parse` models, so each gets one also_ok entry (2026-12-16) under its current version (1.42.0, 2.10.12): no version bump, answers unchanged for well-formed ops; `test_model_versions` passes.
+- docs: TD-1129 and TD-1130 (batch 30) `pdfium_run.py` feeds the `results_doc` and `offer_parse` models, so each gets one also_ok entry (2026-12-16) under its current version (1.42.0, 2.10.12): no version bump, answers unchanged for well-formed ops, malformed ops checked before the memo; `test_model_versions` passes.
 
 ### Batch 29 (2026-12-16, branch td/batch-29, not live)
 

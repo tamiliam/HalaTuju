@@ -151,6 +151,11 @@ def ask(data: bytes, ops: list, account: Optional[bytes] = None, failed: Optiona
     ``failed``: a list of the caller's own that receives `PDF_RENDER_BUSY` when None is OUR fault (no slot, no
     process, out of time); nothing when the child failed on the bytes or either may be to blame."""
     failed = [] if failed is None else failed
+    try:                    # TD-1129: every op is sized first, so a malformed one (a render with no pages) is refused
+        max_output_bytes(ops)   # before the memo and the budget: nothing remembered, no budget taken, no child
+    except (KeyError, IndexError, TypeError, ValueError):
+        logger.warning('pdfium op malformed: nothing asked')
+        return None
     data = pdfium_bytes(data)
     own = hashlib.sha256(data).digest()
     digest = own if account is None else hashlib.sha256(pdfium_bytes(account)).digest()
@@ -272,11 +277,6 @@ def _spawn(data: bytes, ops: list, digest: bytes = b'', timeout: float = TIMEOUT
     failure the same bytes would repeat; raises `_TimedOut` past the limit and `_Transient` for a failure that is
     not the document's."""
     used = [0.0] if used is None else used
-    try:
-        max_blobs = max_output_bytes(ops)
-    except (KeyError, IndexError, TypeError, ValueError):   # TD-1129: a malformed op (a render with no pages) is
-        logger.warning('pdfium op malformed: no child started')   # a failed child: None, and no child is spawned
-        return None
     t0 = time.monotonic()
     got = _SLOTS.acquire(timeout=max(0.0, wait))
     _charge(digest, waited=time.monotonic() - t0)
@@ -290,7 +290,7 @@ def _spawn(data: bytes, ops: list, digest: bytes = b'', timeout: float = TIMEOUT
         payload = json.dumps(request).encode() + b'\n' + data
         for attempt in (1, 2):              # a spawn error (no memory, too many processes) is retried once
             try:
-                return _run_child(payload, timeout, len(ops), max_blobs, used)
+                return _run_child(payload, timeout, len(ops), max_output_bytes(ops), used)
             except OSError as e:
                 logger.warning('pdfium child could not start (try %d): %s', attempt, type(e).__name__)
         raise _Transient
