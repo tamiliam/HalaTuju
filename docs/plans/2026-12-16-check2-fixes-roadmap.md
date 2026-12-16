@@ -2,7 +2,8 @@
 
 **Status:** DRAFT, written 16 Dec 2026. Plan only: nothing is built before release v3.2.0 (about 21 Dec 2026; the freeze holds until then).
 **Owner rulings it obeys:** `docs/decisions.md`, 16 Dec 2026 (three bullets): the Check 2 design input (1) to (4), and the reply "1a 2a" (1a = a duplicate ask is WARNED, never blocked; 2a = TD entries plus one plan with an adversarial review).
-**Source study:** the Check 2 study of 16 Dec 2026 (six months of submitted cases, counts only), recorded as TD-1180 to TD-1206 in `docs/technical-debt.md`.
+**Owner ruling added in round 2:** `docs/decisions.md`, 16 Dec 2026 (commit 46bb69f35): "Confirm it at interview shouldn't be a cop out. The AI prediction system gets its input from document chip system. Check 2 should interact with the AI prediction system for input, and perhaps even to provide feedback, if that would make them work in sync." Sections 3.9 to 3.11 and phases X11a to X12b answer it.
+**Source study:** the Check 2 study of 16 Dec 2026 (six months of submitted cases, counts only), recorded as TD-1180 to TD-1206 in `docs/technical-debt.md`. Round 2 adds the card-versus-interview study (last three months, live documents, counts only), recorded as TD-1210 to TD-1217.
 **Sister plan:** `docs/plans/2026-12-16-guna-2-roadmap.md` (Guna 2.0, the student ask cards). Section 8 lists where the two plans touch the same files and the order between them.
 **Workflow:** `Settings/_workflows/implementation-planning.md`. Every phase is a sprint (`sprint-start.md` / `sprint-close.md`).
 **UI prototype:** https://claude.ai/artifact/Ks8zKRMTXpwxsuVUnYn3Wc (Claude Design). It needs the owner's "picture ok" before any UI code (phases X2a, X2b, X8, X9c).
@@ -17,6 +18,11 @@ The Check 2 study found four kinds of problem.
 2. **The reviewer cannot see what was already asked.** The cockpit box ("Outstanding") hides closed and waived asks (TD-1181). It also builds its list by WRITING to the database on a read (TD-1200).
 3. **Gaps no one asks about.** For example: pension on newer cases, a sick parent, maintenance after a parent left, a large gap between stated and documented income, and new gaps found after the interview starts (TD-1186 to TD-1199).
 4. **Interview questions and profiles drift.** The question suggester sees only typed answers, by code (TD-1173). Reviewers delete about 4 in 10 suggestions. One wording breaks the fixed-bursary rule. Profiles can go stale, and finals can be written too early. Raw scores can reach sponsor text (TD-1201 to TD-1205).
+5. **"Confirm it at the interview" is used as a way out (round 2).** The card-versus-interview study found:
+   - A declaration with an amount, put in the payslip slot, is shown as a payslip: a pay-period Date chip that is always "unknown" (amber) and payslip advice (TD-1210). Self-employed and other informal earners are told to bring a payslip they cannot have (TD-1211).
+   - The card's "For the interview" line and the interview agenda are built from two different lists, so they disagree (TD-1212). The same finding is worded four ways, and an IC is worded two ways (TD-1213).
+   - Nothing asks for the paper that could settle an "interview" item before the interview (TD-1214), and a new upload does not make Check 2 look again (TD-1215).
+   - The declaration read has no issue date (TD-1216). A certified IC photocopy is read as "not genuine" (TD-1217).
 
 The owner's answer (16 Dec 2026): **one versioned Check 2 engine raises every pre-award ask**, taking the Check 1 verdict codes as input. The reviewer gets **one box, "Requests and Clarifications"**, that shows everything asked, by whom and with what result. Duplicates are **warned, never blocked**.
 
@@ -35,6 +41,9 @@ The owner's answer (16 Dec 2026): **one versioned Check 2 engine raises every pr
 | Motivation and grit is a standing interview section | Earlier owner ruling | Human judgement, never asked of the student in writing. It stays; only its prompts come from the question library. |
 | Fixed bursary | `docs/domain-rules.md`; `gap_engine.GAP_PROMPT` | No question may ask the student to "bridge the gap" or imply a top-up. |
 | Need stays on auditable income evidence | `halatuju_need_signal_principle` | New asks about health, maintenance, rent or debt record facts for the reviewer. They never feed need or eligibility by themselves. |
+| "Confirm at interview" is not a way out | Owner ruling, 16 Dec 2026 (commit 46bb69f35) | Check 2 reads the prediction's open items as input and first asks for the paper or answer that could settle them. Only what no paper can settle, or what the student could not give, goes to the interview, as a specific question (section 3.9). |
+| Documents decide; a tap never sets the route | `halatuju_documents_decide_route`; owner D2 (section 11) | A typed answer is a fact for the reviewer and the interview. It never changes a chip colour or a band, unless the owner rules otherwise in D2. |
+| A declared or informal amount is Probable at best | Ruling #374; `income_informal_cap.py` | A clean family STR stays Certain; a formal payslip, EPF or pension path is not informal. Fix 1 (X12a) changes how a declaration looks, never this cap. |
 | Tamil is written by hand | Project i18n rule | No machine translation of Tamil copy. ms and ta land in the same change as en. |
 | No file over 600 lines; a ledgered file may not grow | `docs/code-standards.md` | Split first, in its own commit, moves only. |
 | Lead-owned files are not touched | Lead | `rulings.py`, `adapters.py`, `eval/replay/settings.py`, `prediction_metrics.py`, `ai_score.py`, `verdict_context.py`, `vocab_engine.py`, the goldens, `docs/card-points-system.html`. If a phase finds it must change one, it stops and asks the lead (section 11). |
@@ -153,6 +162,71 @@ Students decline some optional asks with a reason like "couldn't save". There is
 1. **Investigate first (X0, read-only, counts only).** Count declines whose `declined_note` points at an upload failure, by doc type and month. Check the web's upload error paths for a message that could lead a student to give up (size, type, timeout).
 2. **If the count is material** (owner question Q8), phase X10 adds a failed-upload log with **no PII**: application id, doc type, error class, file size bucket, file type, time. There is no file name and no content. It is a new table with RLS on and a service_role policy, and the reviewer sees a "1 failed upload" line in the box.
 
+### 3.9 Check 2 and the AI prediction in sync (owner ruling 16 Dec 2026; round 2)
+
+"The AI prediction" here means the live card and verdict read: `verdict_engine.build_verdict(application)` (`verdict_engine.py:509`), built from the document chips. It is rebuilt live on every call and is not stored (only `rescore_pending_decisions` keeps decision scores). `ai_score.py` is lead-owned and is not touched.
+
+**How it works today (code read, 16 Dec 2026).**
+
+*Input: Check 2 does not read the "interview" items.*
+- A card that is not Certain carries `unresolved` items. Several of them end in "confirm at interview".
+- The interview agenda (`views_admin/interviews.py`, `interview_agenda_full`) folds only five codes, `_NEEDS_INTERVIEW_AMBERS`: `income_unverified_needs_interview`, `income_above_b40_line`, `academic_grade_uncertain`, `higher_results_grade_uncertain`, `ic_service_down`. Anomalies and the standing motivation section are added beside them.
+- The agenda misses two codes that ARE emitted as unresolved:
+  - `income_declared_probable`: `verdict_income_salary.py:249` (an approved declaration) and `:581` (Probable plus informal; reason `income_informal_cap.REASON`);
+  - `income_salary_unsure`: `verdict_income_salary.py:419` (near the income limit).
+- Checked and NOT unresolved, so they are not interview-bound items:
+  - `income_salary_probable` is evidence (`verdict_income_salary.py:421`);
+  - `utility_percapita_b40`, `utility_percapita_high` and `household_size_confirm` are soft evidence (`verdict_engine.py:231-233, 245`). `household_size_confirm` is also already a Check 2 confirm ask (`check2_confirms.py`).
+- `income_open_reason.open_reasons` (`verdict_income_salary.py:584-587`) also fills unresolved items when a card is not Certain and has none. Whether any of those say "confirm at interview" is open fact F10.
+- The card's "For the interview" line (`halatuju-web/src/lib/cockpitVerdict.ts:136-145`) is built ONLY from evidence soft signals: `INTERVIEW_SIGNALS` (`utility_percapita_b40`, `utility_percapita_high`, `utility_hardship`) and `INCOME_NOTED_SIGNALS` (`unemployment_epf_corroborated`, `household_size_confirm`). It never reads the agenda or the unresolved items. That is why the card and the agenda disagree (TD-1212).
+
+*Feedback: an upload re-runs the prediction, but Check 2 does not look.*
+- After a paper is read (`upload_read.run_read`, line 524), `upload_read.judge` (line 284) calls `sync_resolution_items(app)` at `upload_read.py:371-372`. That rebuilds the verdict live and syncs the SYSTEM asks only. `resolve_doc_items_for_upload` (line 389) then closes the doc request the paper answers.
+- `sync_check2_queries` is NOT called on upload. Check 2 catches up only at the next trigger: the student's list GET (`views/resolution.py`), the cockpit GET (`detail_blocks.py:263-264`, removed by X3a), assignment, confirmation, querying, query emails, or the `send_due_query_emails` and `family_quiet_sync` commands (TD-1215).
+- So the answer to "does a new upload re-run Check 1 and the prediction?" is: yes for Check 1 reading and the prediction (live), no for Check 2.
+
+**The design.**
+
+1. **One interview-bound list (fix 2).** NEW server module `interview_bound.py` holds one row per code: the code, its "closing ask" (the paper or answer that could settle it, or none) and its interview question key. Its first rows: the five `_NEEDS_INTERVIEW_AMBERS` codes, `income_declared_probable`, `income_salary_unsure`, `ic_low_confidence` and `document_not_genuine`, and any `open_reasons` code found in F10. The builder checks that each code is emitted as unresolved before adding it. The agenda and the card's "For the interview" line both read this one served list. The card's soft-signal notes (utilities, household size) stay, under their own "Noted" label, so nothing the reviewer sees today is lost.
+2. **Ask first (input).** For each interview-bound code on the live prediction, Check 2 raises its closing ask through its normal dedupe and the ledger (X1). Examples:
+
+| Code (on the live prediction) | Closing ask, in order | Goes to the interview when |
+|---|---|---|
+| `income_declared_probable` or `income_unverified_needs_interview`, earner informal (`family.py:108` `INFORMAL_OCC`), declaration or penghulu letter only | 1. Does the family hold an STR? (a clean family STR is Certain, ruling #374) 2. Else `declared_income_evidence_missing` (asks `income_support_doc`, `check2_specs.py:93`) | Both asks declined or not held: "Father's income rests on a declaration; no STR or support letter. Ask what the work is, how many days a month, and the usual monthly takings." |
+| `income_salary_unsure` | The household size confirm (already a Check 2 ask) and "is any other member working?" | Still near the limit after both answers |
+| `academic_grade_uncertain`, `higher_results_grade_uncertain` | A clearer results slip (the existing `results_slip_*` ask) | No clearer slip, or the clearer slip still does not settle the grade |
+| `ic_low_confidence` | A phone photo of the real card (owner D1) | The student cannot give one |
+| `ic_service_down`, `income_above_b40_line` | None (an outage; a fact) | At once, as today |
+
+   The builder confirms the exact ask code for "does the family hold an STR" (open fact F11).
+3. **Feedback.** Every upload calls the one door (`asks_sync`) after it is judged. Check 2 reads the fresh prediction and closes its closing ask when the code has left the unresolved items, or raises the next ask in the chain.
+4. **Typed answers.** A typed answer goes to the reviewer and into the interview list as a fact ("the student says the family has no STR"). It never changes a colour (owner D2, recommended).
+5. **Loop guards.**
+   - One closing ask per code, per member, per `CHECK2_ASKS_VERSION` (the ledger key).
+   - No re-ask after a decline: a declined closing ask sends the code straight to the interview list.
+   - A chain has at most two steps (for example STR, then support letter).
+   - A re-sync with no new upload and no new answer raises nothing (a test).
+   - A parity test: a case with no interview-bound code gets exactly the asks it gets today.
+6. **One code-to-text source (fix 6).** Today one finding has four texts: the card's held line (`en.json` key `...income_declared_probable` at line 4980), the verdict item (line 5176), the agenda (none, as the code is missing) and the narrative gloss (none in `verdict_narrative.py`, which glosses the utility lines at 111-112). The IC has two wordings: the agenda's `parent_ic_low_confidence` ("doesn't look like a genuine card", `anomaly_engine.py:369-375`, `en.json` 4691/4695) and the verdict's `ic_low_confidence` (`en.json` 5120), while the card says "Type only partly matches". The fix: one key per code, with a short "held" text and a "question" text, used by the card, the verdict item, the agenda and the narrative gloss. The IC gets one honest wording. The narrative gloss costs nothing today: `VERDICT_CASE_SUMMARY_ENABLED` is off in production (`docs/deployment.md:517`).
+
+**Why its own phase family (X11), after X3d2, not folded into X3d2.** X3d1 and X3d2 are parity moves: the same asks before and after, pinned by a parity test, with only the source changing. X11 changes behaviour on purpose: it raises new asks before the interview. Mixing the two would break the parity review that keeps the identity handover safe. The asking half (X11b, X11c) also needs Check 2 to already own the verdict codes (X3d) and the ledger (X1), so it comes after X3d2. The display half (X11a: one list, one text) raises no ask, so it can run early.
+
+### 3.10 Declarations in the payslip slot (Fix 1, Fix 4; Fix 3 link)
+
+**Fix 1 (TD-1210).** `card_notes.py:189-199` (`_letter_items`) renames a declaration (`doc_seen = declaration`) to `income_support_doc` only when it has no amount or is not approved. With an amount it keeps the payslip name. `doc_chips_income.py:115` then reads its Date chip from the pay `period` (`_income_point(c, 'period')` for `salary_slip`), which a declaration does not have, so the chip is "unknown" (amber). `incomeNoteRows.ts` (lines 95-104) adds payslip advice. Study counts (last three months, submitted cases, counts only): 155 applications hold a payslip-slot paper read as a declaration; 140 of them carry an amount; 118 of 171 such papers have an empty period; 18 have a self-employed parent (60 across `INFORMAL_OCC`).
+
+The fix: any `doc_seen = declaration` paper in the payslip slot shows as a support letter, with no pay-period Date chip and support-letter advice. The informal cap is untouched, so the card stays Probable at best. Removing an amber Date chip may lift some cards from Unsure to Probable: that is a money change, so MONEY rails apply (Opus build, adversarial review, owner phone check).
+
+*The wizard.* `IncomeWizard.tsx:293` `DISPLAY_ORDER` lists `salary_slip` before `income_support_doc`. The order is display only (the sorter decides the slot), so the fix is copy, not order: the payslip slot gets one line, "A declaration or a penghulu letter? Put it under 'Support letter'", and the support-letter slot names those papers. Recommended in X12a; Tamil written by hand.
+
+**Fix 4 (TD-1211).** A self-employed or other `INFORMAL_OCC` earner is never told to bring a payslip. The card advice (`incomeNoteRows.ts` `need.*` keys) picks support-letter or STR advice for these earners.
+
+**Fix 3 (TD-1216): a Gopal 2.0 link, not built here.** The declaration read (`genuineness/declaration_doc.py`, in the `salary_doc` model) has no issue-date field; `period` is its only date. Adding an issue date changes the reader schema, needs a `salary_doc` MODEL_VERSION bump, and old papers are re-read only by a job on the owner's word. The owner rules that Gopal only recognises and advises and never changes reading, so this is a reader change done beside Gopal 2.0 phase G2b (the other income slots, `docs/plans/2026-12-15-gopal-2-roadmap.md`), not by Gopal and not by this plan. Once it exists, X12a's support-letter Date chip can read the issue date.
+
+### 3.11 Certified IC photocopies (Fix 5; owner D1)
+
+`genuineness/ic.py` (model `ic`, version 1.2.0) treats a typed document, a printout or screenshot, or missing physical features as suspect by design, so a photocopy marked "SALINAN DIAKUI SAH" (certified true copy) reads as suspect. There is no certification field. The study found 35 suspect parent ICs in three months, most reading like photocopies. `parent_ic_rules` `name_mismatch` needs no change. TD-1162 (the back of a MyKad passes as genuine; the owner ruled a move to a signature score) changes the same file, so D1 is built with or after TD-1162. Identity rails apply. The options are in section 11, D1; the recommended one fits X11: Check 2 first asks for a phone photo of the real card, and a certified copy that stays is shown with one honest wording, never "doesn't look genuine".
+
 ## 4. Code layout
 
 | File | Status | Holds |
@@ -175,6 +249,12 @@ Students decline some optional asks with a reason like "couldn't save". There is
 | `halatuju_api/apps/scholarship/profile_inputs.py` (426), `pool.py` (476), `profile_finalise.py` (250), `services/querying.py` (172) | CHANGED (X7a, X7b) | Profile input filter, publish scan, final gates. |
 | `halatuju-web/src/app/admin/scholarship/[id]/view/OutstandingPanel.tsx` (343) | SPLIT (X2a) | Becomes `RequestsBox.tsx` plus `CheckerAsks.tsx`, `ReviewerAsks.tsx`, `OptionalGroup.tsx`, `AskStateIcon.tsx`, `DuplicateWarning.tsx`. |
 | `halatuju-web/src/lib/cockpitStages.ts` (471), `deriveCockpit.ts` (150), `InterviewPanels.tsx` (304) | CHANGED (X8, X9c) | Soft gate; folded "Prepare questions". |
+
+| `halatuju_api/apps/scholarship/interview_bound.py` | NEW (X11a, X11b) | The interview-bound list: code, closing ask, question key. Pure. |
+| `halatuju_api/apps/scholarship/upload_read.py` (597) | CHANGED (X11c) | Lines 371-372 call the door instead of `sync_resolution_items`. At 597 of 600 lines: the change must be net zero lines (the never-block wrapper lives in `asks_sync`), or the file is split first. |
+| `halatuju-web/src/lib/cockpitVerdict.ts` (345), `VerificationVerdict.tsx` (268) | CHANGED (X11a) | The "For the interview" line reads the served interview-bound list. |
+| `halatuju_api/apps/scholarship/card_notes.py` (394), `doc_chips_income.py` (405), `card_chips_income.py` | CHANGED (X12a) | A declaration in the payslip slot shows as a support letter; no pay-period Date chip. Bumps `verdict_engine`. |
+| `halatuju-web/src/lib/incomeNoteRows.ts` (115), `IncomeWizard.tsx` | CHANGED (X12a, X12b) | Support-letter advice; no payslip advice for informal earners; slot copy. |
 
 `check2_queries.py` is 414 lines. The X3d builder must check its room before adding the verdict-code read. If the change would pass about 560 lines, the code map goes to `check2_from_verdict.py` (already planned) and the read stays a single call.
 
@@ -212,6 +292,11 @@ Students decline some optional asks with a reason like "couldn't save". There is
 | X9b | Prompt tightening, post-filters, device rewrite | Sonnet | fresh Sonnet | YES (owner yes, about 5 presses) | yes | about 10 |
 | X9c | Reviewer lines, "Suggest 3 more", "Left out" list (web + API) | Sonnet | fresh Sonnet | no | yes | about 16 |
 | X10 | "Couldn't save": failed-upload log (only if X0 shows it matters) | Sonnet | fresh Sonnet | no | yes | about 12 |
+| X11a | One interview-bound list for the card and the agenda; one code-to-text source (TD-1212, TD-1213) | Sonnet | Opus (income and identity wording) | no | yes | about 18 |
+| X11b | Check 2 asks first: closing asks for interview-bound codes (TD-1214; D1 part) | Opus | adversarial | no | yes | about 16 |
+| X11c | Feedback: upload calls the door; loop guards (TD-1215) | Opus | adversarial | no | yes | about 10 |
+| X12a | A declaration in the payslip slot shows as a support letter; wizard copy (TD-1210) | Opus (MONEY) | adversarial | no | yes | about 14 |
+| X12b | Informal earners never told to bring a payslip (TD-1211) | Sonnet | Opus | no | yes | about 6 |
 
 File counts include tests. They are estimates from the code read on 16 Dec 2026. A builder re-counts at sprint start and splits if a phase passes 40.
 
@@ -658,6 +743,96 @@ Also: the titles in `query_item_titles.TITLES`; en/ms/ta; the Guna card question
 **Acceptance.** A refused upload writes one row with no PII fields (a test lists the model's fields against an allow list); the box shows the count.
 **Build model.** Sonnet. **Review.** Fresh Sonnet. **Phone check.** Yes: upload a too-large file and see the count. **Complexity.** Small-medium. **Risk.** PII creep in the error text: store an error CLASS, never the raw message.
 
+### 6.23 Phase X11a: one interview-bound list and one text source (TD-1212, TD-1213)
+
+**Pre-condition.** None from the handover: X11a is display only and raises no ask, so it can run early (section 8). F10 answered by the builder at sprint start. Owner D1 answered (it decides the IC wording).
+**Scope (about 18 files).**
+- NEW `interview_bound.py` (section 3.9, design 1): the rows, and `interview_bound_items(verdict)`, which returns the live unresolved items whose code is listed. Pure; it reads the verdict it is given and builds none.
+- `views_admin/interviews.py`: `interview_agenda_full` reads `interview_bound_items` in place of `_NEEDS_INTERVIEW_AMBERS` (removed). Anomalies and the motivation section stay.
+- The cockpit payload serves the same list (`serializers_admin/detail_blocks.py`). It must reuse the verdict the payload already builds: the 38-query pin must not rise.
+- `cockpitVerdict.ts` and `VerificationVerdict.tsx`: the "For the interview" line reads the served list. The soft-signal notes move under a "Noted" label.
+- One code-to-text source: one key per code with a "held" text and a "question" text in `en.json`, `ms.json`, `ta.json` (Tamil by hand). The card, the verdict item and the agenda read it; `verdict_narrative.py` glosses read it too (flag off in production, so no paid cost). The old duplicate keys are deleted in the same change.
+- The IC: one honest wording for `ic_low_confidence` and `parent_ic_low_confidence`, per D1.
+- Tests: NEW `test_interview_bound.py` (every listed code is emitted as unresolved by at least one fixture; the agenda and the served card list are equal for every fixture); the web test for the card line; the i18n gate.
+
+**Acceptance.**
+1. For every fixture, the card's "For the interview" list equals the agenda's machine list.
+2. `income_declared_probable` and `income_salary_unsure` reach the agenda.
+3. One code has one key; a test fails if a listed code has a second text key.
+4. The applicant-detail GET stays at or below 38 queries.
+5. No band, chip or ask changes (display only); `verdict_engine` files untouched, so no bump. If the builder finds it must edit a `verdict_engine` file, it bumps the version and the build moves to Opus.
+
+**Build model.** Sonnet. **Review.** Opus: the texts speak about income and identity. **Owner phone check.** Yes: a case with a declared income shows the same item on the card and in the agenda, in one wording.
+**Complexity.** Medium. **Risk.** A reviewer loses a soft note they used. Mitigation: the "Noted" label keeps them.
+
+### 6.24 Phase X11b: Check 2 asks first (TD-1214; the D1 photo ask)
+
+**Pre-condition.** X11a and X1 landed. Owner D2 answered; D1 answered for the IC row.
+**Goal.** Every interview-bound code with a closing ask makes Check 2 ask for that paper or answer first. Only what no paper can settle, or what the student declined or could not give, goes to the interview list, as a specific question.
+**Scope (about 16 files).**
+- `interview_bound.py`: the closing-ask column and the chain (at most two steps; section 3.9 table).
+- `check2_from_verdict.py` / `check2_specs.py`: closing asks are raised as `source='check2'` asks through the ledger and dedupe. Existing asks are reused where they exist (`declared_income_evidence_missing`, the results slip asks, the household size confirm); a new ask code only where none exists (F11), with its student title in all three languages (Guna's card words).
+- The interview list shows a code as a question only when its chain is used up: declined, "do not have", or the paper did not settle it. The question names what is left and why.
+- Bump `check2_asks`.
+- Tests: NEW `test_closing_asks.py` (the informal earner chain: STR first, then the support letter; a declined STR moves on; a declined support letter sends the code to the interview list; a case with a clean family STR gets no closing ask); the parity test (cases with no interview-bound code get the same asks); the U1a ask-card coverage test updated.
+
+**Acceptance.**
+1. A case with `income_declared_probable` and no STR on file gets the STR ask, never straight an interview line.
+2. After both asks are declined, the agenda shows the specific question, once.
+3. No closing ask is raised for a code with no closing ask (`ic_service_down`, `income_above_b40_line`).
+4. No ask pre-submit (the X3a guard holds).
+5. A typed answer appears on the reviewer box and the interview list as a fact, and no chip colour or band moves (D2).
+
+**Build model.** Opus (new asks on income and identity). **Review.** Adversarial. **Owner phone check.** Yes: a self-employed earner with a penghulu letter: the STR ask, then the support-letter ask, then the interview question.
+**Complexity.** Medium-large. **Risk.** Ask fatigue: more asks before the interview. Mitigation: the chain cap, the decline rule, and the optional label where the gate does not need the paper (X4).
+
+### 6.25 Phase X11c: feedback, the upload calls the door (TD-1215)
+
+**Pre-condition.** X3a (the door) and X11b landed.
+**Scope (about 10 files).**
+- `upload_read.py:371-372`: call `asks_sync.sync_after_upload(app)` in place of `sync_resolution_items(app)`. `sync_after_upload` runs the door and never raises (the upload must never block). `upload_read.py` is at 597 of 600 lines, so the change is net zero lines or the file is split first, in its own commit.
+- The door closes a Check 2 closing ask when its code has left the live prediction's unresolved items, and raises the next ask in the chain.
+- Loop guards (section 3.9, design 5) pinned by tests: one ask per code, per member, per version; no re-ask after a decline; at most two steps; a re-sync with nothing new raises nothing.
+- Tests: NEW `test_upload_syncs_check2.py`; NEW `test_closing_ask_loop_guards.py`; the X3a parity test extended to the upload path.
+
+**Acceptance.**
+1. Uploading the support letter closes the support-letter ask and, when the prediction no longer lists the code, removes it from the interview list without a reviewer opening the case.
+2. Ten re-syncs with no new upload raise no ask (guard).
+3. An upload never fails because the door failed (the error is logged).
+4. The read worker's run time per upload does not grow by more than an agreed margin (the builder measures queries per upload before and after).
+
+**Build model.** Opus. **Review.** Adversarial (a loop that asks again and again reaches families by email). **Owner phone check.** Yes: upload a support letter on a test case and see the ask close.
+**Complexity.** Medium. **Risk.** A re-ask email storm. Mitigation: the guards, plus the existing email cool-down; the adversarial review walks the email path.
+
+### 6.26 Phase X12a: a declaration in the payslip slot shows as a support letter (TD-1210; MONEY)
+
+**Pre-condition.** After v3.2.0. It does not need X1 to X11. The lead answers Q11 (the Card Points KEY doc) first, since a Date chip goes.
+**Scope (about 14 files).**
+- `card_notes.py` `_letter_items` (lines 189-199): every `doc_seen = declaration` paper in the payslip slot takes the support-letter name, with or without an amount.
+- `doc_chips_income.py:115`: such a paper gets no pay-period Date chip (the issue date comes later, with TD-1216).
+- `card_chips_income.py` and `incomeNoteRows.ts`: support-letter advice in place of payslip advice.
+- `IncomeWizard.tsx` slot copy (section 3.10): the payslip slot says where a declaration or penghulu letter goes. All three languages, Tamil by hand.
+- Bump `verdict_engine` (its files change); amend the KEY doc (lead, Q11).
+- Tests: a declaration with an amount shows the support-letter name, no Date chip, support-letter advice; the informal cap still holds it at Probable; a real payslip is unchanged; the model version guards.
+
+**Acceptance.**
+1. A declaration with an amount is never shown as a payslip.
+2. No card goes above Probable because of this change (the cap test).
+3. Every band change on the replay set is listed for the owner before release (the builder runs the existing replay over stored reads; if it would make any AI call, the builder stops and asks).
+
+**Build model.** Opus. **Review.** Adversarial. **Owner phone check.** Yes, before it goes live: one test case with a declaration in the payslip slot.
+**Complexity.** Medium. **Risk.** Bands move on live cases. Mitigation: the replay list, and the owner's yes before release.
+
+### 6.27 Phase X12b: informal earners are never told to bring a payslip (TD-1211)
+
+**Pre-condition.** X12a landed (both edit `incomeNoteRows.ts`; the same builder takes both, one after the other).
+**Scope (about 6 files).**
+- `incomeNoteRows.ts` `need.*` choice: an earner whose occupation is in `INFORMAL_OCC` (served from `family.py:108`, never copied into the web) gets STR or support-letter advice, never payslip advice.
+- Keys in all three languages; tests for each informal occupation and for a formal earner (unchanged).
+
+**Acceptance.** No informal earner sees payslip advice; formal earners are unchanged.
+**Build model.** Sonnet. **Review.** Opus. **Owner phone check.** Yes, with X12a. **Complexity.** Small. **Risk.** A mixed household (one formal, one informal earner) shows both kinds of advice: the test covers it.
+
 ## 7. TD map
 
 | TD | Short | Phase |
@@ -690,6 +865,14 @@ Also: the titles in `query_item_titles.TITLES`; en/ms/ta; the Guna card question
 | TD-1204 | Scores and verdict into sponsor text | X7a |
 | TD-1205 | Confirm and document facts missing from the profile | X7b |
 | TD-1206 | 337 stalled pre-submit cases | X3a covers only Check 2's part (a test that no machine ask is raised pre-submit). The expiry rule and the count change are OUT OF SCOPE: pipeline and queue work with its own owner rule. |
+| TD-1210 | A declaration with an amount shown as a payslip | X12a |
+| TD-1211 | Informal earners told to bring a payslip | X12b |
+| TD-1212 | Card and agenda built from two lists | X11a |
+| TD-1213 | One fact, four texts; two IC wordings | X11a |
+| TD-1214 | "Interview" items never asked for a closing paper first | X11b |
+| TD-1215 | An upload does not make Check 2 look again | X11c |
+| TD-1216 | No issue date on the declaration read | Gopal 2.0 G2b link; not built here |
+| TD-1217 | A certified IC photocopy read as not genuine | D1; X11a (wording), X11b (photo ask); with or after TD-1162 |
 
 ## 8. Overlap with Guna 2.0 and the build order
 
@@ -707,14 +890,26 @@ Also: the titles in `query_item_titles.TITLES`; en/ms/ta; the Guna card question
 | `ActionCard.tsx`, `lib/actionCentre.ts` | U1 | X2b, X3c, X4 | X3c after Guna U1 |
 | `test_a36_profile_goldens.py` | lead refresh | X7b | Lead refresh once, after both |
 
+**Round 2: files shared with other work.**
+
+| File | Other work | This plan | Rule |
+|---|---|---|---|
+| `views_admin/interviews.py` | (this plan) X9a, X9c | X11a replaces `_NEEDS_INTERVIEW_AMBERS` | X11a first; X9a and X9c build on the served list |
+| `genuineness/ic.py` | TD-1162 (signature score; owner ruled) | D1 photo ask (X11b), wording (X11a) | No reader change here; any IC reader change for D1 goes with or after TD-1162, one `ic` version bump |
+| `genuineness/declaration_doc.py` | Gopal 2.0 G2b (income slots) | TD-1216 (issue date) | Not built here; a reader change done beside G2b |
+| `incomeNoteRows.ts`, `IncomeWizard.tsx` | Gopal 2.0 G2b advice for income slots | X12a, X12b | X12a and X12b before G2b if ready; otherwise the later one rebases. Gopal advises; the card advice stays the card's |
+| `upload_read.py` (597 lines) | Gopal 2.0 leaves it untouched on purpose | X11c | Net zero lines, or split first |
+
 **Recommended order (at most two builders at once).**
 
-1. After v3.2.0: **X0** (owner and helper, no builder). In parallel: **X7a** (high, sponsor-facing, independent) and **Guna U1a**.
-2. **Guna U1b / U1c** (fixes TD-1173). In parallel: **X1**.
-3. **X2a**, then **X2b**. Then Guna U4a and U4b can land on the new box at any later point.
+1. After v3.2.0: **X0** (owner and helper, no builder; the owner also answers D1 and D2). In parallel: **X7a** (high, sponsor-facing, independent) and **Guna U1a**.
+2. **Guna U1b / U1c** (fixes TD-1173). In parallel: **X1**. Then **X12a**, then **X12b** (one Opus builder; money, and families see the wrong advice today), once the lead has answered Q11.
+3. **X2a**, then **X2b**. Then Guna U4a and U4b can land on the new box at any later point. **X11a** (display only) runs beside X2b.
 4. **X3a**, **X3b**, **X3c**, **X3d1**, **X3d2**: the handover, one at a time (one Opus builder). **X8** (Sonnet) can run beside it.
-5. **X4**, **X5**, then **X6a**, **X6b**, **X6c** (as owner rules arrive).
-6. **X7b** and **X9a**, **X9b**, **X9c** (after Guna U1b). **X10** if X0 says so. **X3e** whenever F4 reaches zero.
+5. **X11b**, then **X11c** (straight after X3d2, same Opus lane), then **X4**, **X5**, then **X6a**, **X6b**, **X6c** (as owner rules arrive). X11b goes before X6b because both add Check 2 asks on income, and X6b's clarifies should see X11b's closing asks in the ledger.
+6. **X7b** and **X9a**, **X9b**, **X9c** (after Guna U1b and X11a). **X10** if X0 says so. **X3e** whenever F4 reaches zero.
+
+Outside this plan: TD-1216 (the declaration issue date) goes with Gopal 2.0 G2b; any IC reader change for D1 goes with TD-1162.
 
 ## 9. Facts and open facts
 
@@ -734,6 +929,16 @@ Also: the titles in `query_item_titles.TITLES`; en/ms/ta; the Guna card question
 | F6 | Live anon sponsor profiles holding a score, band, verdict word or "[deleted]" | OPEN | X0 probe |
 | F7 | Whether `reference_letter` and `bank_statement` are already in `DOC_TYPES` | OPEN | X2b builder |
 | F8 | Whether the cockpit payload already serves slot, booking and note facts | OPEN | X8 builder |
+| — | Declaration-read payslip-slot papers (last 3 months, submitted) | 155 applications; 140 with an amount; 118 of 171 papers with an empty period; 18 with a self-employed parent (60 across `INFORMAL_OCC`) | Round 2 study (relayed by the lead; not re-counted) |
+| — | Suspect parent ICs (last 3 months) | 35, most reading like photocopies | Round 2 study (relayed; not re-counted) |
+| — | Unresolved codes missing from the agenda | `income_declared_probable` (`verdict_income_salary.py:249, 581`), `income_salary_unsure` (`:419`) | Code read, 16 Dec 2026 |
+| — | Not unresolved (evidence only) | `income_salary_probable` (`:421`); `utility_percapita_*`, `household_size_confirm` (`verdict_engine.py:231-233, 245`) | Code read, 16 Dec 2026 |
+| — | Upload re-runs the prediction but not Check 2 | `upload_read.py:371-372` calls `sync_resolution_items` only | Code read, 16 Dec 2026 |
+| — | Narrative gloss cost today | none: `VERDICT_CASE_SUMMARY_ENABLED` off in production | `docs/deployment.md:517` |
+| F9 | Whether `card_notes.py` belongs to a model (it is not in the `model_table.py` lists read) | OPEN | X12a builder; bump if it does |
+| F10 | Whether any `income_open_reason.open_reasons` code ends in "confirm at interview" | OPEN | X11a builder |
+| F11 | The ask code for "does the family hold an STR" (an existing STR doc request, or a new confirm) | OPEN | X11b builder |
+| F12 | Whether `verdict_narrative.py` is pinned to a model or prompt version | OPEN | X11a builder |
 
 ## 10. Risks
 
@@ -744,7 +949,9 @@ Also: the titles in `query_item_titles.TITLES`; en/ms/ta; the Guna card question
 5. **Paid runs.** A `PROMPT_VERSION` bump re-drafts every unedited profile. This plan never bumps it without the owner. The X9b paid test is about 5 presses.
 6. **Clashes with Guna 2.0.** Both plans edit the same files (section 8). Mitigation: the order in section 8; whoever lands second rebases; the coverage test is updated in X3d.
 7. **Optional labels on needed papers.** Mitigation: X4's eligibility guard.
-8. **File size.** `check2_queries.py` (414), `profile_inputs.py` (426), `pool.py` (476), `cockpitStages.ts` (471), `resolution.py` (466). Each phase checks room and splits first.
+8. **File size.** `check2_queries.py` (414), `profile_inputs.py` (426), `pool.py` (476), `cockpitStages.ts` (471), `resolution.py` (466), `upload_read.py` (597). Each phase checks room and splits first.
+9. **Ask fatigue and loops (X11b, X11c).** More asks before the interview, and a feedback loop that could ask again and again. Mitigation: the chain cap, no re-ask after a decline, one ask per code per version, and an adversarial review of the email path.
+10. **Bands move (X12a).** Removing the amber Date chip lifts some cards. Mitigation: the informal cap test, the replay list for the owner, and the owner's yes before release.
 
 ## 11. Owner questions
 
@@ -794,6 +1001,22 @@ At most two options each; the recommended option comes first.
 (a) **Recommended.** Approve three now as reviewer facts only: the sick parent's JKM/PERKESO/medical paper (optional), maintenance paid/unpaid/unknown, and the income gap clarify (the owner sets the threshold). Close TD-1197 (rent and debt) as "won't ask".
 (b) Approve them one at a time later.
 
+**D1. Certified IC photocopies (TD-1217; identity; linked to TD-1162).** Today a photocopy marked as a certified true copy reads as suspect, and the agenda says "doesn't look like a genuine card".
+(a) **Recommended.** Check 2 first asks for a phone photo of the real card (X11b). If the student cannot give one, the certified copy is shown as a known form with ONE honest wording on the card and the agenda, "certified photocopy, not the card itself", never "doesn't look genuine" (X11a). The reader is not changed here.
+(b) Accept a certified copy as genuine (a reader change in `genuineness/ic.py`, an `ic` version bump, built with TD-1162).
+*Why (a):* a certification stamp is easy to fake and the reader has no field for it, so (b) would let any photocopy pass; (a) gets the real card in most cases and is honest where it cannot.
+
+**D2. May a typed answer ever change a colour?** (X11b; for example "the family has no STR" or "the business makes about RM800 a month").
+(a) **Recommended.** No. Typed answers go to the reviewer and the interview list as facts; documents decide every chip and band.
+(b) Allow a typed answer to change a colour in set cases.
+*Why (a):* it keeps the owner's rulings that need stays on auditable income evidence (`halatuju_need_signal_principle`) and that uploaded documents decide the route, never a tap (`halatuju_documents_decide_route`).
+
+**Q11. Lead-owned files touched by round 2 (a lead question, not the owner's).**
+- X12a removes a Date chip, so the Card Points KEY doc (`docs/card-points-system.html`) must be amended.
+- If X11a or X11b adds a new code (for example a new STR confirm, F11), `eval/replay/vocab_engine.py` (and the code list in `lens_gap.py`) need the new code.
+(a) **Recommended.** The lead amends the KEY doc before X12a goes live and adds any new code to the vocab list in the same release; the builder lists both in its hand-back.
+(b) Let the phase's Opus builder edit them, with the lead's review.
+
 Also at X0, the owner signs off:
 - the picture (the prototype);
 - the question-type library (section 3.6);
@@ -810,3 +1033,4 @@ Also at X0, the owner signs off:
 ## Review log
 
 - 16 Dec 2026: draft written by a planning helper (docs only). Needs the adversarial plan review (owner ruling 2a) before X0.
+- 16 Dec 2026, round 2: folded in the owner ruling "confirm at interview is not a way out" (commit 46bb69f35) and the card-versus-interview study. Added sections 3.9 to 3.11, phases X11a, X11b, X11c, X12a, X12b, TD-1210 to TD-1217, facts F9 to F12, risks 9 and 10, owner decisions D1 and D2, and lead question Q11. X11 is its own family, not folded into X3d2, because X3d is a parity move and X11 changes behaviour. Study counts were relayed by the lead and not re-counted. The adversarial plan review covers round 2 too.
