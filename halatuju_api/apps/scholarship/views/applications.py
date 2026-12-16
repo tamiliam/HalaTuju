@@ -24,6 +24,7 @@ from ..services import (
     OnboardingError,
     POST_SHORTLIST_EDITABLE,
     resolve_open_cohort,
+    resolve_programme_by_code,
     RoundFinishedError,
     save_application_details,
     score_application,
@@ -33,6 +34,18 @@ from ..services import (
 from .common import _get_profile
 
 logger = logging.getLogger(__name__)
+
+
+def _round_and_programme_disagree(validated, cohort):
+    """TD-1245: True when both a round code and a programme code were sent and the round is not
+    under that programme. A retired alias of the round's programme agrees (`resolve_programme_by_code`);
+    an unknown code, or a round with no programme, does not. Only a programme code alone, or a
+    round code alone, is unchecked here (the resolver already routes those)."""
+    programme_code = (validated.get('programme_code') or '').strip()
+    if not (validated.get('cohort_code') and programme_code):
+        return False
+    named = resolve_programme_by_code(programme_code)
+    return named is None or named.id != cohort.programme_id
 
 
 class ApplicationListCreateView(APIView):
@@ -98,10 +111,18 @@ class ApplicationListCreateView(APIView):
         # already filters is_open on the default path, but an explicit cohort_code skips
         # that — so re-check here so the gate can't be bypassed. Existing applicants
         # never reach this endpoint again (they continue via their own application).
+        # TD-1245: a round code and a programme code sent together must agree (lead ruling: 400).
+        if _round_and_programme_disagree(validated, cohort):
+            return Response(
+                {'error': 'cohort_programme_mismatch', 'code': 'cohort_programme_mismatch'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         # TD-607: the same for a round under a switched-off programme. The default path never offers
         # one (`resolve_open_cohort` excludes `programme__is_active=False`, TD-339); an explicit code
         # skipped that. A round with no programme stays allowed, as the default path keeps it.
-        if not cohort.is_open or (cohort.programme_id is not None and not cohort.programme.is_active):
+        # TD-1244: and for a round that is itself switched off (the default path filters is_active).
+        if (not cohort.is_open or not cohort.is_active
+                or (cohort.programme_id is not None and not cohort.programme.is_active)):
             return Response(
                 {'error': 'applications_closed', 'code': 'applications_closed'},
                 status=status.HTTP_409_CONFLICT,
