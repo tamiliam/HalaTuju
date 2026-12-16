@@ -39,6 +39,22 @@ def test_a_2012_birth_is_never_1912():
         assert birth_date('120601', date(year, 1, 1)) == date(2012, 6, 1)
 
 
+#: TD-1240: the same digits in full-width and Arabic-Indic, built at run time from the agreed fake
+#: (000101) so this file holds only ASCII.
+_FULL_WIDTH = str.maketrans('0123456789', ''.join(chr(0xFF10 + i) for i in range(10)))
+_ARABIC_INDIC = str.maketrans('0123456789', ''.join(chr(0x0660 + i) for i in range(10)))
+
+
+@pytest.mark.parametrize('table', [_FULL_WIDTH, _ARABIC_INDIC], ids=['full-width', 'arabic-indic'])
+def test_only_ascii_digits_make_an_ic(table):
+    """TD-1240: `\\d` also took full-width and Arabic-Indic digits. Only ASCII 0-9 is an IC."""
+    fake, today = '000101-14-0000', date(2020, 6, 1)     # born 2000-01-01, aged 20 that day
+    typed = fake.translate(table)
+    assert typed != fake
+    assert validate_nric(typed, today) == 'Invalid NRIC format'
+    assert validate_nric(fake, today) == ''               # the same number in ASCII is fine
+
+
 @pytest.mark.parametrize('now, answer', [
     (datetime(2029, 3, 2, 15, 59, 59, tzinfo=dt_timezone.utc), ''),          # 23:59:59 in Malaysia
     (datetime(2029, 3, 2, 16, 0, 0, tzinfo=dt_timezone.utc), AGE_MESSAGE),   # 00:00 on the birthday

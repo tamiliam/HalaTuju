@@ -99,15 +99,38 @@ class TestAdminIcCheck(TestCase):
                     self.assertEqual(self._nric_errors(typed), ['Invalid NRIC format'])
         self.assertIsNone(self._nric_errors(fake))       # the same number in ASCII is fine
 
-    def test_a_birth_date_after_today_is_refused(self):
-        """Batch 32 round 3: `birth_date` reads the 2000s once that year has started, so on
-        16 Dec 2026 a number for 31 Dec saved as a birth date in the future. Same case with the
-        agreed fake: today fixed at 2 Mar 2003, so 030303 reads as 3 Mar 2003, the next day."""
+    def test_a_date_later_this_year_is_read_in_the_1900s(self):
+        """Batch 33 (Find A). This test was changed: in batch 32 round 3 it asked for this number
+        to be REFUSED as a future birth date, and the lead has since ruled that wrong. `birth_date`
+        reads the 2000s once that year has started, so on 16 Dec 2026 a real IC for 31 Dec 1926
+        was refused. The 1900s reading of the same digits is now tried. Same case with the agreed
+        fake: today fixed at 2 Mar 2003, so 030303 is 3 Mar 1903, not 3 Mar 2003 (the next day)."""
         with patch('django.utils.timezone.localdate', return_value=date(2003, 3, 2)):
+            self.assertIsNone(self._nric_errors('030303-14-0000'))
+            form = self._form('030303140000')
+            form.is_valid()
+            self.assertIsNone(form.errors.get('nric'))
+            self.assertEqual(form.cleaned_data['nric'], '030303-14-0000')   # saved with dashes
+            self.assertEqual(form.instance.nric, '030303-14-0000')
+
+    def test_a_birth_date_after_today_in_both_centuries_is_refused(self):
+        """The refusal stays for a date that is in the future in the 1900s reading as well. No
+        such number exists for a real today (every 1900s day has passed), so today is fixed at
+        2 Mar 1903: 030303 is then 3 Mar 1903, the next day, in either reading."""
+        with patch('django.utils.timezone.localdate', return_value=date(1903, 3, 2)):
             self.assertEqual(self._nric_errors('030303-14-0000'),
                              ['Invalid NRIC: birth date is in the future'])
             self.assertEqual(self._nric_errors('030303140000'),
                              ['Invalid NRIC: birth date is in the future'])
+
+    def test_no_real_day_in_the_current_year_is_still_not_valid(self):
+        """The 1900s reading is tried only for a real day after today: a day that does not exist
+        keeps the not-valid error. Today 2 Mar 2003, so the digits fall in the current year."""
+        with patch('django.utils.timezone.localdate', return_value=date(2003, 3, 2)):
+            for typed in ('030300-14-0000', '030332-14-0000', '030332140000'):   # day 0, day 32
+                with self.subTest(typed=typed):
+                    self.assertEqual(self._nric_errors(typed),
+                                     ['Invalid NRIC: date portion is not valid'])
 
     def test_a_birth_date_of_today_is_accepted(self):
         with patch('django.utils.timezone.localdate', return_value=date(2003, 3, 3)):

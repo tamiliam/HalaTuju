@@ -2,6 +2,7 @@
 Django Admin configuration for courses app.
 """
 import re
+from datetime import date
 
 from django import forms
 from django.contrib import admin
@@ -75,6 +76,14 @@ class CourseInstitutionAdmin(admin.ModelAdmin):
 _ADMIN_IC_SHAPE = re.compile(r'^([0-9]{6})-?([0-9]{2})-?([0-9]{4})$')
 
 
+def _read_in_1900s(yymmdd):
+    """The birth date in these six digits read in the 1900s, or None when there is no such day."""
+    try:
+        return date(1900 + int(yymmdd[:2]), int(yymmdd[2:4]), int(yymmdd[4:6]))
+    except ValueError:
+        return None
+
+
 class StudentProfileAdminForm(forms.ModelForm):
     """TD-1101: a staff edit of the IC number must be a well-formed IC (ASCII digits) with a real
     birth date that is not after today.
@@ -109,9 +118,13 @@ class StudentProfileAdminForm(forms.ModelForm):
         if born is None:
             raise forms.ValidationError('Invalid NRIC: date portion is not valid')
         # `birth_date` reads the 2000s once that year has started, so late in a year a date still
-        # to come in it (31 Dec typed on 16 Dec) would save as a birth date in the future.
+        # to come in it (31 Dec typed on 16 Dec 2026) reads as a birth date in the future. That
+        # holder was born in the 1900s (31 Dec 1926, batch 33): read the same digits there, and
+        # refuse only when that reading is no real day or is in the future too.
         if born > today:
-            raise forms.ValidationError('Invalid NRIC: birth date is in the future')
+            born = _read_in_1900s(shape.group(1))
+            if born is None or born > today:
+                raise forms.ValidationError('Invalid NRIC: birth date is in the future')
         return nric
 
 

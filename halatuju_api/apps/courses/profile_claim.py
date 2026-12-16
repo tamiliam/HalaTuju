@@ -190,7 +190,8 @@ def validate_nric(nric, today=None):
 
     if not nric:
         return 'NRIC is required'
-    if not re.match(r'^\d{6}-\d{2}-\d{4}$', nric):
+    # TD-1240: ASCII 0-9 only. `\d` also takes full-width and Arabic-Indic digits.
+    if not re.fullmatch(r'[0-9]{6}-[0-9]{2}-[0-9]{4}', nric):
         return 'Invalid NRIC format'
     refusal = age_refusal(nric[:6], today)
     if refusal == BAD_DATE:
