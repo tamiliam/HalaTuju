@@ -14,7 +14,7 @@ All notable changes to this project will be documented in this file.
 
 ### Batch 46 (2026-12-17, branch td/batch-46, not live)
 
-- fix: TD-1083 (API half) a figure stored as a number no longer crashes the case page. The income-proof, utility, support-document and semester checks read stored figures through the new `stored_figure.figure_text` (text trimmed as before; a non-zero number becomes its text; 0 and non-figures stay blank). Tests `test_stored_figure.py` (9; 5 fail on the old code). Verdict engine digest moved and recorded as `also_ok` under 2026-12-16.4 (no version bump). The web half (`cockpitDocFacts.ts` `utilityBillValues`) follows in the same batch. Raised TD-1285 for the identity fields and the numeric semester CGPA status.
+- fix: TD-1083 (API half) a figure stored as a number no longer crashes the case page. The income-proof, utility, support-document and semester checks read stored figures through the new `stored_figure.figure_text` (text trimmed as before; a non-zero number becomes its text; 0 and non-figures stay blank). Tests `test_stored_figure.py` (9; 5 fail on the old code). Verdict engine digest moved and recorded as `also_ok` under 2026-12-16.4 (no version bump). The web half (`cockpitDocFacts.ts` `utilityBillValues`) is on td/batch-46w, joined at merge. Raised TD-1285 (Medium) for the text fields still read with `.strip()` (the STR year, a money path, included) and the numeric semester CGPA status.
 
 ### Batch 39 (2026-12-17, branch td/batch-39, not live)
 
