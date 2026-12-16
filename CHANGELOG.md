@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### fix: Batch 58, the student's copy of a document drops raw read keys (2026-12-17, branch td/batch-58, not live; api)
 
-- Batch 58: TD-923 closed. The student's `vision_fields` no longer carries `error`, `capture`, `ic_second_opinion*`, `approval_read_error`, `offer_reader_inputs`, `semester_reader_inputs`, `fields._slip_ocr_diag` or `authenticity.reason`; dropped after the chips are worked out, so no chip moves; officer copy and stored read unchanged. Tests: `test_student_raw_keys_td923.py` (4 tests, 20 subtests).
+- Batch 58: TD-923 closed. The student's `vision_fields` no longer carries the raw read keys: `error`, `capture`, `ic_second_opinion`, `ic_second_opinion_error`, `approval_read_error`, `offer_reader_inputs`, `semester_reader_inputs`, `_slip_ocr_diag`, `text`, `offer_reader_version`, `sample_check_version`, `slip_ic_reader`, `ic_second_reading`, `exam_year_read`, `service_retry_until`, `parser_version`, `semester_reader_version`, `approval_read_until`, `fields._slip_ocr_diag`, `fields.candidate_nric_source` and `authenticity.reason`. The payload's top-level `authenticity.reason` is served blank to the student. All of it is dropped after the chips are worked out, so no chip moves; the officer copy and the stored read are unchanged. New TD-1355 (the top-level `vision_error` can still carry raw error text; not fixed here). Tests: `test_student_raw_keys_td923.py` (5 tests, 20 subtests), plus updated checks in `test_ocr15_parent_ic_rules_wiring.py`, `test_genuineness_suspect_definition.py` and `test_sample_stamp.py`.
 
 ### fix: an old case's held pension counts as income (2026-12-16, branch fix/td-1174-pension-income, not live; api)
 

@@ -407,6 +407,10 @@ class TestTheDefectCodeIsNeverServed(SimpleTestCase):
     def test_a_read_without_it_is_served_as_is(self):
         from apps.scholarship.models import ApplicantDocument
         from apps.scholarship.serializers.documents import ApplicantDocumentSerializer
+        from apps.scholarship.sgd_conversion import AdminApplicantDocumentSerializer
         vf = {'student_verdict': 'ok', 'authenticity': {'status': 'genuine'}}    # TD-923: no raw key to strip
         doc = ApplicantDocument(doc_type='ic', vision_fields=vf)
         self.assertIs(self._served(ApplicantDocumentSerializer, doc)['vision_fields'], vf)
+        old = {'capture': 'ai', 'authenticity': {'status': 'genuine', 'reason': 'r'}}    # the officer: as before
+        self.assertIs(self._served(AdminApplicantDocumentSerializer,
+                                   ApplicantDocument(doc_type='ic', vision_fields=old))['vision_fields'], old)

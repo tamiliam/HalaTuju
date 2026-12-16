@@ -13,7 +13,8 @@ from apps.scholarship.tests.factories import make_application, make_cohort, make
 SENT = 'SENTINEL-RAW-923'
 RAW = ('error', 'ic_second_opinion_error', 'approval_read_error', 'capture', 'ic_second_opinion',
        '_slip_ocr_diag', 'offer_reader_inputs', 'semester_reader_inputs', 'text', 'offer_reader_version',
-       'sample_check_version', 'slip_ic_reader', 'ic_second_reading', 'exam_year_read', 'service_retry_until')
+       'sample_check_version', 'slip_ic_reader', 'ic_second_reading', 'exam_year_read', 'service_retry_until',
+       'parser_version', 'semester_reader_version', 'approval_read_until')
 
 
 def _vf():
@@ -38,6 +39,7 @@ class StudentRawKeysTests(TestCase):
             with self.subTest(doc_type=doc_type):
                 data = ApplicantDocumentSerializer(self.doc(doc_type)).data
                 self.assertNotIn(SENT, json.dumps(data['vision_fields'], default=str))
+                self.assertNotIn(SENT, json.dumps(data, default=str))     # nor anywhere else in the payload
                 vf = data['vision_fields']
                 self.assertEqual(vf['student_verdict'], 'ok')
                 self.assertEqual(vf['fields']['name'], 'X')
@@ -52,8 +54,8 @@ class StudentRawKeysTests(TestCase):
         self.assertEqual(doc.vision_fields, _vf())
 
     def test_chips_are_worked_out_before_the_keys_go(self):
-        # No chip reads these keys today (checked: the chip modules read status, doc_seen, student_verdict), so
-        # pin the ORDER: the payload the chips are handed still holds every raw key; they go after.
+        # Chip code reads some of these keys (doc_chips_identity.py reads ``error`` to spot a rate limit), so pin
+        # the ORDER: the payload the chips are handed still holds every raw key; they go after.
         from unittest.mock import patch
         seen = {}
 

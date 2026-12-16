@@ -123,7 +123,9 @@ class TestSampleCheckFixRound1(TestCase):
             shown = AdminApplicantDocumentSerializer(doc).data['authenticity']     # TD-923: the reason is the officer's only
             self.assertEqual((shown['status'], shown['doc_seen']), ('not_' + doc_type, 'sample_document'))
             self.assertIn('sample document', shown['reason'])
-            self.assertEqual(ApplicantDocumentSerializer(doc).data['authenticity']['reason'], '')
+            student = ApplicantDocumentSerializer(doc).data['authenticity']
+            self.assertEqual((student['status'], student['doc_seen'], student['reason']),
+                             ('not_' + doc_type, 'sample_document', ''))
 
     def test_switch_off_skips_the_check_and_the_extra_storage_fetch(self):
         for env, kw in (({'SAMPLE_CHECK_ENABLED': '0'}, {}), ({}, {'DOC_GENUINENESS_CHECK_ENABLED': False})):

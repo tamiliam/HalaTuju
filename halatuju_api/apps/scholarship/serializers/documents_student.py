@@ -43,12 +43,13 @@ def _without_warnings(vf):
 
 
 #: TD-923: raw keys of the stored read that no student page reads (free text, errors, reader working data, the
-#: full OCR text). Chips are worked out BEFORE these go (the identity chips read ``error`` for rate limiting),
-#: so no chip moves.
+#: full OCR text, reader stamps and retry clocks). Chips are worked out BEFORE these go (the identity chips
+#: read ``error`` for rate limiting), so no chip moves.
 _RAW_READ_KEYS = frozenset({
     'error', 'ic_second_opinion_error', 'approval_read_error', 'capture', 'ic_second_opinion', '_slip_ocr_diag',
     'offer_reader_inputs', 'semester_reader_inputs', 'text', 'offer_reader_version', 'sample_check_version',
-    'slip_ic_reader', 'ic_second_reading', 'exam_year_read', 'service_retry_until'})
+    'slip_ic_reader', 'ic_second_reading', 'exam_year_read', 'service_retry_until', 'parser_version',
+    'semester_reader_version', 'approval_read_until'})
 _RAW_FIELD_KEYS = frozenset({'_slip_ocr_diag', 'candidate_nric_source'})
 
 

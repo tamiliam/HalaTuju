@@ -502,13 +502,14 @@ class TheOutcomeIsNeverServed(TestCase):
         from rest_framework import serializers as drf
         from apps.scholarship.serializers.documents import ApplicantDocumentSerializer
         doc = _doc(_app(), 'parent_ic', 'father')
-        doc.vision_fields = {'capture': 'ai', 'parent_ic_rules': {'version': PARENT_IC_RULES_VERSION,
-                                                                  'failed': 'name_mismatch'}}
+        doc.vision_fields = {'capture': 'ai', 'student_verdict': 'ok',
+                             'parent_ic_rules': {'version': PARENT_IC_RULES_VERSION, 'failed': 'name_mismatch'}}
         with patch.object(drf.ModelSerializer, 'to_representation',
                           lambda self, inst: {'id': 1, 'vision_fields': inst.vision_fields}), \
                 patch('apps.scholarship.serializers.documents._served_chips', return_value=([], None)):
             data = ApplicantDocumentSerializer().to_representation(doc)
-        self.assertEqual(data['vision_fields'], {})    # TD-923: capture is dropped from the student copy too
+        # a kept key survives; TD-923: capture is dropped from the student copy too
+        self.assertEqual(data['vision_fields'], {'student_verdict': 'ok'})
         self.assertIn('parent_ic_rules', doc.vision_fields)
 
 
