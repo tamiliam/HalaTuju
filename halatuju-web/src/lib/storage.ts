@@ -182,7 +182,8 @@ export const KEY_OWNER = 'halatuju_owner'
  * user id of every real session the student auth stack sees, and with null for an anonymous session
  * or a SIGNED_OUT. Data tagged to ANOTHER owner is that owner's (hydrated from, or synced into, their
  * account, so the server holds it): it is wiped as the sign-out button would (`clearAll`, keeping
- * only the language) before the sign-in sync could upload it into the next account. Untagged data
+ * only the language and the pending sign-in action, TD-1155) before the sign-in sync could upload it
+ * into the next account. Untagged data
  * is a signed-out visitor's own and is left alone, as before. Returns true when it wiped, so the
  * caller can rebuild any screen that already copied the wiped data into memory.
  */
@@ -192,8 +193,14 @@ export function claimStudentData(userId: string | null): boolean {
     const wipe = !!owner && owner !== userId
     if (wipe) {
       const locale = localStorage.getItem(KEY_LOCALE)
+      // TD-1155: the pending sign-in action is kept too. It is the intent of whoever pressed the
+      // button that started THIS sign-in (written just before the Google redirect), not the old
+      // owner's data, and it holds no personal detail. Wiped with the rest, the callback still sent
+      // her back to Apply but the auth context had nothing to resume: no IC popup.
+      const pending = localStorage.getItem(KEY_PENDING_AUTH_ACTION)
       clearAll()
       if (locale) localStorage.setItem(KEY_LOCALE, locale)
+      if (pending) localStorage.setItem(KEY_PENDING_AUTH_ACTION, pending)
     }
     if (userId) localStorage.setItem(KEY_OWNER, userId)
     return wipe

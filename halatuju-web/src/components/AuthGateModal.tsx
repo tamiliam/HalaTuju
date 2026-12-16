@@ -35,7 +35,14 @@ export default function AuthGateModal() {
     refreshProfile,
   } = useAuth()
 
-  const [step, setStep] = useState<ModalStep>('login')
+  const [step, setStepState] = useState<ModalStep>('login')
+  // TD-1155: the step as last SET, not as last rendered. When the gate's reason changes (an
+  // nric-required event turns 'apply' into 'profile', or a dismiss and a second press of Apply), the
+  // reset effect sets 'login' and the advance effect runs in the same commit: read from state it still
+  // saw the old 'ic', bailed out, and a student signed in with Google but without an IC got the
+  // Google step. Every step change goes through `setStep`, so this ref is never stale.
+  const stepRef = useRef<ModalStep>('login')
+  const setStep = (s: ModalStep) => { stepRef.current = s; setStepState(s) }
   const [phone, setPhone] = useState('')
   const [otp, setOtp] = useState('')
   const [name, setName] = useState('')
@@ -75,19 +82,21 @@ export default function AuthGateModal() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- resets only when the gate opens or closes; handleReturningUser is rebuilt every render and listing it would reset the form on each keystroke
   }, [authGateReason])
 
-  // Advance when user authenticates mid-modal
+  // Advance when user authenticates mid-modal — and, on every open, pick the step from sign-in
+  // status: the reset above always sets 'login' first, so a needs-nric student lands on IC here.
   useEffect(() => {
     if (!authGateReason || status === 'loading' || status === 'anonymous') return
-    if (step === 'ic') return
+    if (stepRef.current === 'ic') return   // TD-1155: the ref, never the rendered `step` (stale here)
 
     if (status === 'ready') {
       // RETURNING USER — has NRIC, sync and close
       handleReturningUser()
     } else if (status === 'needs-nric') {
-      // NEW USER — needs NRIC verification
+      // NEW USER — needs NRIC verification. The name box shows only on the IC step, so nothing
+      // typed is lost; `name` is not read here (a reopen's reset cleared it in this same commit).
       const googleName = session?.user?.user_metadata?.full_name
         || session?.user?.user_metadata?.name
-      if (googleName && !name) setName(googleName)
+      if (googleName) setName(googleName)
       setStep('ic')
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- advances only when sign-in status or the gate reason changes; the typed name and handleReturningUser are read as they stand then

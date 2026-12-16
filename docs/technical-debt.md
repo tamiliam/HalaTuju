@@ -788,7 +788,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1152** - Replace with a file that is not accepted still uses up an upload try, with no warning - medium
 - **TD-1153** - At the upload limit the Remove button brings the upload button back and each upload then fails silently - high
 - **TD-1154** - The cockpit "Allow more uploads" button is missing on an empty slot - medium
-- **TD-1155** - After Google sign-in started from Apply, the IC popup does not open - medium
+- ~~**TD-1155** - After Google sign-in started from Apply, the IC popup does not open - medium~~ **Closed per the body (index refreshed 2026-12-17).**
 - **TD-1156** - The 15-25 age rule runs only on a typed or changed IC - medium
 - ~~**TD-1157** - Flaky test: test_the_expiry_tracks_the_temp_password_ttl_rather_than_copying_it - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - **TD-1158** - Slot #1031 IC raised by hand with no grant log row - low
@@ -12734,9 +12734,11 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 
 **Raised 16 Dec 2026 (owner, phone check of 16 Dec).** The cockpit "Allow more uploads" button is drawn only on a slot that has a document (`DocumentsDrawer.tsx:231-237`, `AllowMoreRow.tsx:41-49`), not on Missing placeholder rows (`DocumentsDrawer.tsx:278-292`). Staff cannot help a student whose slot is empty at the limit. **Fix:** draw the button on Missing rows too. Related: item TD-1158 (a slot raised by hand). *(A - S)*
 
-### [TD-1155] After Google sign-in started from Apply, the IC popup does not open - medium
+### [TD-1155] After Google sign-in started from Apply, the IC popup does not open - medium - FIXED (2026-12-17)
 
 **Raised 16 Dec 2026 (owner, phone check of 16 Dec).** After Google sign-in started from Apply on a scholarship page, the student returns to the page without the IC popup and must press Apply again. **Fix:** the popup should open at once on return. *(A - S)*
+
+  **FIXED 2026-12-17 (batch 42, branch td/batch-42, not live).** The plain return already worked; two other paths lost the IC step. (1) Stale step in `AuthGateModal.tsx`: when the popup's reason changed while it was on IC (an `nric-required` event turning 'apply' into 'profile', or a dismiss and a second press of Apply), the reset effect set 'login' and the advance effect, in the same commit, still read the old 'ic' and bailed out, so a student signed in with Google but without an IC got the Google step. Now every step change goes through one setter that also writes `stepRef`, and the advance effect reads the ref; it also takes the Google name without reading the stale `name`. (2) Data wipe in `storage.ts` `claimStudentData`: when the browser's data was tagged to another account (TD-458), the wipe on sign-in also removed `halatuju_pending_auth_action`; the callback had already read it and sent her to Apply, but the auth context had nothing to resume. The wipe now keeps the pending action, as it keeps the language (it is this sign-in's intent, no personal detail; the 30-minute TD-342 stale check still applies). Tests: `AuthGateModal.googleReturn.test.tsx` (real AuthProvider, AuthGateModal and /auth/callback): the control plus three regressions (nric-required while on IC, dismiss and press Apply again, another account's tag). All three fail without the fix; with only the modal fix, the wipe test still fails.
 
 ### [TD-1156] The 15-25 age rule runs only on a typed or changed IC - medium
 

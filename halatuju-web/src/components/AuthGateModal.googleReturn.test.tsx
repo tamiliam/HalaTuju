@@ -1,18 +1,17 @@
 /**
  * @jest-environment jsdom
  *
- * TD-1155 control: the real AuthProvider, AuthGateModal and /auth/callback
- * together. A NEW student (no NRIC) who started Google sign-in from Apply
- * must land back on the apply page with the IC step already open. This plain
- * path passes on the current code; the failing paths are still being pinned
- * (see the TD-1155 split plan in the batch 42 hand-back).
+ * TD-1155: the real AuthProvider, AuthGateModal and /auth/callback together.
+ * A NEW student (no NRIC) who started Google sign-in from Apply must land back
+ * on the apply page with the IC step open, and the popup must stay on (or come
+ * back to) the IC step for as long as she is signed in without an IC.
  */
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
-import { AuthProvider } from '@/lib/auth-context'
+import { AuthProvider, useAuth } from '@/lib/auth-context'
 import AuthGateModal from './AuthGateModal'
 import AuthCallback from '@/app/auth/callback/page'
-import { KEY_PENDING_AUTH_ACTION } from '@/lib/storage'
+import { KEY_GRADES, KEY_OWNER, KEY_PENDING_AUTH_ACTION } from '@/lib/storage'
 
 let mockPath = '/auth/callback'
 const mockReplace = jest.fn()
@@ -56,9 +55,14 @@ beforeEach(() => {
   mockPath = '/auth/callback'
 })
 
-function ApplyStub() { return <p>apply page</p> }
+/** The apply page as a needs-nric student sees it: one button that opens the gate (apply/page.tsx). */
+function ApplyStub() {
+  const { showAuthGate } = useAuth()
+  return <button onClick={() => showAuthGate('apply')}>apply page</button>
+}
 
-it('after Google sign-in from Apply, a new student lands on the apply page with the IC step open', async () => {
+/** Google sign-in from Apply, back through /auth/callback, onto the apply page; waits for the popup. */
+async function returnFromGoogle() {
   localStorage.setItem(KEY_PENDING_AUTH_ACTION, JSON.stringify({ reason: 'apply', courseId: null, at: Date.now() }))
   mockGetProfile.mockImplementation(() => new Promise((r) => setTimeout(() => r({ nric: null }), 1500)))
   const tree = (page: React.ReactNode) => <AuthProvider>{page}<AuthGateModal /></AuthProvider>
@@ -67,5 +71,41 @@ it('after Google sign-in from Apply, a new student lands on the apply page with 
   mockPath = '/scholarship/apply'
   view.rerender(tree(<ApplyStub />))
   await act(async () => { await new Promise((r) => setTimeout(r, 2000)) })
+}
+
+it('after Google sign-in from Apply, a new student lands on the apply page with the IC step open', async () => {
+  await returnFromGoogle()
   expect(screen.getByText('authGate.icSubtitle')).toBeTruthy()
+})
+
+// (b) The popup is already on the IC step when its reason changes. The reset effect used to set the
+// step back to 'login' while the advance effect still saw the old 'ic' and bailed out: the popup then
+// showed the Google button to a student who is already signed in with Google.
+it('stays on the IC step when an nric-required event switches the popup from apply to profile', async () => {
+  await returnFromGoogle()
+  await act(async () => { window.dispatchEvent(new CustomEvent('nric-required')) })
+  expect(screen.getByText('authGate.icSubtitle')).toBeTruthy()
+  expect(screen.queryByText('authGate.googleLogin')).toBeNull()
+})
+
+it('opens on the IC step again after a dismiss and a second press of Apply', async () => {
+  await returnFromGoogle()
+  fireEvent.click(screen.getByText('authGate.continueBrowsing'))
+  expect(screen.queryByText('authGate.icSubtitle')).toBeNull()
+  fireEvent.click(screen.getByText('apply page'))
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+  expect(screen.getByText('authGate.icSubtitle')).toBeTruthy()
+  expect(screen.queryByText('authGate.googleLogin')).toBeNull()
+})
+
+// (c) This browser's data was tagged to ANOTHER account (TD-458). The wipe on sign-in used to take
+// the pending action with it: the callback had already read it and sent her to Apply, but nothing
+// was left to resume, so no popup opened.
+it('opens the IC step even when the browser data belonged to another account', async () => {
+  localStorage.setItem(KEY_OWNER, 'u-old')
+  localStorage.setItem(KEY_GRADES, JSON.stringify({ bm: 'A' }))
+  await returnFromGoogle()
+  expect(screen.getByText('authGate.icSubtitle')).toBeTruthy()
+  expect(localStorage.getItem(KEY_GRADES)).toBeNull()   // the other account's data is still wiped
+  expect(localStorage.getItem(KEY_OWNER)).toBe('u-new')
 })
