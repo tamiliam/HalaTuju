@@ -64,6 +64,7 @@ from .staff_delete_rules import delete_fields, lock_org_admins_of, powers_holder
 from .staff_fence import _deletable_now as deletable_now
 from .staff_fence import _staff_target_manageable as staff_target_manageable
 from .staff_fence import intended_role, may_suspend_or_delete, staff_target_readable, team_change_reaches
+from .staff_fence import invitee_invitations, manageable_as_invited   # TD-1017: the three delete_fields callers
 from .staff_gift import _as_id as gift_as_id
 from .staff_gift import _gift_refusal as gift_refusal
 from .staff_gift import _not_found as gift_not_found
@@ -94,7 +95,7 @@ __all__ = [
     'PartnerAdminMixin', 'is_google_email', 'fetch_auth_data', 'invitation_dict',
     'MARA_DIVISION', 'SPM_PATHWAYS',
     'deletable_now', 'staff_target_manageable', 'staff_target_readable', 'intended_role', 'may_suspend_or_delete',
-    'team_change_reaches',
+    'team_change_reaches', 'invitee_invitations', 'manageable_as_invited',
     'delete_fields', 'lock_org_admins_of', 'powers_holder_ids', 'sole_org_admin_ids', 'archive_asked', 'in_a_group_refusal',
     'gift_as_id', 'gift_refusal', 'gift_not_found', 'resolve_gifts',
     'blank_guard', 'contrast', 'profile_sync_rule', 'results_switch',

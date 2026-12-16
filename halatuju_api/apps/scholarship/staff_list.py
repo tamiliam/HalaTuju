@@ -14,7 +14,7 @@ Row fields:
   `kind`            `mentor` for a mentor's own login, else `staff` (a staff member who also mentors is staff)
   `groups`          the groups they sit in (`staff_tables.tables`). ⚠ LEAD (M1a): for a SUSPENDED row, the
                     groups a Restore gives back (read as if active), so Suspended never reads "No group"
-  `manageable`      the write fence: `_staff_target_manageable` for staff, `mentor_invite.manageable` for a
+  `manageable`      the write fence: `manageable_as_invited` for staff (TD-1017), `mentor_invite.manageable` for a
                     mentor login. A `team_read` reader who is neither a super nor an org admin: false
   `delete_never`    why no Delete is drawn, or None: `self`, `not_manageable` (also a role never deleted),
                     `sole_org_admin`, `in_a_group` (M2c, owner R2: still in a group, Mentors included — the
@@ -65,11 +65,13 @@ def _never(caller, a, rules, work):
     return None
 
 
-def _staff_rules(caller, a, footprint, sole):
-    """`delete_fields` (the Admins table's own answer) plus the fence: one rule for both screens."""
-    fields = courses_public.delete_fields(caller, a, work=footprint, sole=sole)
-    manageable = courses_public.staff_target_manageable(caller, a)
-    return manageable, {'may_delete': courses_public.deletable_now(caller, a, work={}), 'alone': manageable and a.pk in sole,
+def _staff_rules(caller, a, footprint, sole, invitations):
+    """`delete_fields` (the Admins table's own answer) plus the fence: one rule for both screens. TD-1017: a bare
+    invitee is judged by its intended role, as the People list (``invitations``: the page's one preload)."""
+    fields = courses_public.delete_fields(caller, a, work=footprint, sole=sole, invitations=invitations)
+    manageable = courses_public.manageable_as_invited(caller, a, invitations)
+    may_delete = manageable and courses_public.deletable_now(caller, a, work={}, invitations=invitations)
+    return manageable, {'may_delete': may_delete, 'alone': manageable and a.pk in sole,
                         'manageable': manageable,
                         'revocable': fields['revocable'], 'records': bool(footprint)}
 
@@ -93,11 +95,12 @@ def list_rows(caller, admins, archived_of=None):
     if archived_of is not None:
         waiting, archived_open = waiting
     sole, records = courses_public.sole_org_admin_ids(caller, admins, whole=True), _mentor_records(admins)
+    invites = courses_public.invitee_invitations(admins)   # TD-1017: none on this list today, so no query
     out = []
     for a in admins:
         footprint = works.get(a.pk, {})
         manageable, rules = (_mentor_rules(caller, a, footprint, records) if a.is_mentor
-                             else _staff_rules(caller, a, footprint, sole))
+                             else _staff_rules(caller, a, footprint, sole, invites.get(a.pk, [])))
         never = _never(caller, a, rules, waiting[a.pk])
         out.append({
             'id': a.pk, 'kind': MENTOR if a.is_mentor else STAFF, 'mentor_id': a.mentor_id, 'name': a.name,

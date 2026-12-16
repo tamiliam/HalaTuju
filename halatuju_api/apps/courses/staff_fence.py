@@ -142,6 +142,18 @@ def intended_role(target, *, open_only=False, invitations=None):
     return staff[0].role if staff else None
 
 
+def invitee_invitations(admins):
+    """TD-1017: `views_admin._invitations_grouped` for the rows whose label says nothing, the never-signed-in bare
+    `member` rows `intended_role` reads invitations for; every other row reads its label, so ``.get(pk, [])`` is
+    right for it. ONE query for a page, none when no such row is on it (the Staff list never lists one, the
+    Reviewers list's budget is frozen). The Staff list, the Reviewers list and detail, and the person page."""
+    bare = [a for a in admins if a.role == staff_tables.BARE_ROLE and a.first_seen_at is None]
+    if not bare:
+        return {}
+    from .views_admin import _invitations_grouped   # lazy: views_admin re-exports this module
+    return _invitations_grouped(bare)
+
+
 def manageable_as_invited(caller, target, invitations=None, *, as_inviter=False):
     """`_staff_target_manageable`, with a bare invitee judged by its INTENDED role (`intended_role`), as the
     Invitations Cancel judges it (S6b review R1): an org admin may not revoke, delete, re-send or re-invite

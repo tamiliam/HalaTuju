@@ -119,7 +119,9 @@ def delete_fields(caller, target, work=None, sole=None, invitations=None):
     `sole_org_admin_ids`, or None to ask for this one person. TD-616 (sprint S1): not `deletable` while
     in a group (`staff_tables.groups_to_leave`, the `in_a_group` refusal of every Delete door).
     S6b-2c: ``invitations`` (the target's preloaded rows, a list; a table passes them so no query is made per
-    row) judges a bare invitee by its INTENDED role (`staff_fence.manageable_as_invited`); None = the plain fence."""
+    row) judges a bare invitee by its INTENDED role (`staff_fence.manageable_as_invited`); None = the plain fence.
+    TD-1017: Delete too (`delete_never`), as the Delete door refuses it; with None this adds nothing, since
+    `_deletable_now` asks the plain fence itself."""
     from . import staff_tables
     from .staff_fence import manageable_as_invited, may_suspend_or_delete
     from .views_admin import _deletable_now, _staff_target_manageable, scholarship_staff
@@ -131,7 +133,7 @@ def delete_fields(caller, target, work=None, sole=None, invitations=None):
     alone = manageable and (target.id in sole if sole is not None else is_sole_org_admin(target))
     # `_deletable_now` with NO work answers the rule alone: may this caller ever delete this row?
     never = (alone or target.pk == caller.pk   # M1a: never yourself; TD-965 R2: Team Change, a roleless member only
-             or not _deletable_now(caller, target, work={}, invitations=invitations))
+             or not manageable or not _deletable_now(caller, target, work={}, invitations=invitations))
     deletable = not never and not work and not staff_tables.groups_to_leave(target)
     return {'work': work, 'deletable': deletable, 'delete_never': never,
             'revocable': bool(manageable and not target.is_super and target.pk != caller.pk and not alone

@@ -211,13 +211,15 @@ def _reviewer_dict(admin, work):
     }
 
 
-def _with_footprint(caller, row, payload, work=None, sole=None):
+def _with_footprint(caller, row, payload, work=None, sole=None, invites=None):
     """Sprint T2: `work` (the footprint counts, `{}` for none), `deletable`, `delete_never` and
     `revocable` — the Admins list's keys, so all three tables offer Revoke and Delete by one rule
     (`staff_delete_rules.delete_fields`). ``work`` is the row's `staff_footprint.footprints` entry
-    (a table: ONE query for the page) or `from_row` (one person); left out, it is read (`footprint`)."""
+    (a table: ONE query for the page) or `from_row` (one person); left out, it is read (`footprint`). TD-1017:
+    ``invites``, the page's `invitee_invitations` (one person: read here), judges a bare invitee as invited."""
     from apps.courses import public as courses_public
-    payload.update(courses_public.delete_fields(caller, row, work=work, sole=sole))
+    invites = (courses_public.invitee_invitations([row]) if invites is None else invites).get(row.id, [])
+    payload.update(courses_public.delete_fields(caller, row, work=work, sole=sole, invitations=invites))
     return payload
 
 
@@ -304,26 +306,25 @@ class AdminReviewerListView(_ReviewersBase):
         if err:
             return err
         from apps.courses import public as courses_public
-        from .. import staff_footprint
+        from .. import staff_footprint, staff_photo, staff_tables_admin
         # ⚠ T2 review S1: the footprint rides on THIS query (`annotations`), not on a batched
         # `footprints` like the Admins and Mentors lists. That would be one more query, and this list's
         # budget (`api/v1/admin/reviewers/::GET::*`, 6) is frozen and may not be raised (open question).
         rows = list(self._reviewers(org_id, include_revoked=True)
                     .annotate(**staff_footprint.annotations()))
         work = _reviewer_workloads(rows, organisation_id=org_id)
-        sole = courses_public.sole_org_admin_ids(admin, rows)   # no query unless a super lists an active org admin
+        # No query unless a super lists an active org admin (sole), or a never-signed-in row is listed (TD-1017).
+        sole, invites = courses_public.sole_org_admin_ids(admin, rows), courses_public.invitee_invitations(rows)
         # Common profile S2: the photo — one query and one batch signing call for the page
         # (`staff_photo.team_cards`). M1a (O16, owner): never the phone; the person page has it.
-        from .. import staff_photo
         cards = staff_photo.team_cards(rows)
         # Team tables T2: each row's tables, each table's own keys, and where Remove is accepted.
-        from .. import staff_tables_admin
         seats = staff_tables_admin.row_fields(
             admin, rows, open_counts={i: w['_open_cases'] for i, w in work.items()})
         return Response({
             'reviewers': [_with_footprint(admin, r, {**_reviewer_dict(r, work[r.id]), **seats[r.id],
                                                      'photo_url': cards[r.id]['photo_url']},
-                                          work=staff_footprint.from_row(r), sole=sole) for r in rows],
+                                          work=staff_footprint.from_row(r), sole=sole, invites=invites) for r in rows],
             # The gift choices behind the per-reviewer picker. Sent with the LIST so the screen
             # can offer the change wherever a reviewer is shown, without a second round trip.
             'programmes': self._gift_choices(admin),

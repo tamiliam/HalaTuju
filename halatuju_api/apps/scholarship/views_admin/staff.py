@@ -135,7 +135,9 @@ class AdminStaffPermissionsView(_AdminBase):
         # S4 review fix 8: a revoked person is not editable either (the PATCH refuses `not_active`),
         # so the card draws no dead switches; `is_active` lets it say "restore them first".
         # M1a (O10): a page opened through the read fence only (a fellow org admin) is view-only.
-        manageable = courses_public.staff_target_manageable(admin, target)
+        # TD-1017: a bare invitee is judged by its intended role, as the People list (none read for a signed-in row).
+        invites = courses_public.invitee_invitations([target]).get(target.pk, [])
+        manageable = courses_public.manageable_as_invited(admin, target, invites)
         # M3c (D1): one rule with the PATCH (`may_edit`): a super may edit an organisation admin's card.
         editable = manageable and spa.may_edit(target, admin)
         # Sprint T2: the person page offers Revoke and Delete as the Admins table does — by one rule
@@ -161,7 +163,7 @@ class AdminStaffPermissionsView(_AdminBase):
                          # Sprint T3: the ONE person page's header and Profile tab (`staff_person`) —
                          # Last seen, the lead flag and the profile, under the reviewer detail's PII rules.
                          'person': staff_person.person(target),
-                         **courses_public.delete_fields(admin, target)})
+                         **courses_public.delete_fields(admin, target, invitations=invites)})
 
 
     def patch(self, request, admin_id):
