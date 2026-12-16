@@ -14,7 +14,7 @@ All notable changes to this project will be documented in this file.
 
 ### Batch 44 (2026-12-17, branch td/batch-44, not live)
 
-- fix: TD-1020 the Django admin's staff screen (`apps/courses/admin.py`) no longer leaves an `org_admin` label without its open Organisation admin membership. A create, an un-archive, or a non-member's switch to `org_admin` is refused by the form (invite or re-invite from the Team page instead); a save that would still end with a signed-in `org_admin` row and no membership (a stamp with no open invitation) is refused whole. A member's switch still joins it. Tests: `test_td1020_django_admin_lead_label.py` (13); the role-label and archive-reader inventories list the two new checks and the form's row read. API only; no migration, no digest.
+- fix: TD-1020 the Django admin's staff screen (`apps/courses/admin.py`) no longer leaves an `org_admin` label without its open Organisation admin membership. A create, an un-archive, a non-member's switch to `org_admin`, or a cleared stamp on a member org admin that keeps the label is refused by the form (invite or re-invite from the Team page instead; for the cleared stamp, change the role to member in the same save); a save that would still end with a signed-in `org_admin` row and no membership (a stamp with no open invitation, or a row changed in another tab) is refused whole (a bare 403 page, a known low). A member's switch still joins it. Tests: `test_td1020_django_admin_lead_label.py` (16); the role-label and archive-reader inventories list the two new checks and the form's row read. API only; no migration, no digest.
 
 ### Batch 39 (2026-12-17, branch td/batch-39, not live)
 

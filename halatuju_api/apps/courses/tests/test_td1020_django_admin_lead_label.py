@@ -129,6 +129,27 @@ class TheScreenRefusesToMakeAnOrgAdminTest(TestCase):
                                  archived_at=None, is_active=True)
         self.assertRefused(form, saved)
 
+    def test_a_cleared_stamp_that_keeps_the_org_admin_label_is_refused(self):
+        """Round 2 (Medium): the clear closes every row, and the next sign-in joins nothing (the invitation is
+        already accepted), so the label would be left alone. The error says to move the role to member."""
+        with unjoined():
+            row = make_admin('org_admin', owning_org=self.org, first_seen_at=timezone.now())
+        sm.join(row, sm.ORG_ADMIN)
+        form, saved = _site_save(PartnerAdmin.objects.get(pk=row.pk), True, first_seen_at=None)
+        self.assertRefused(form, saved)
+        self.assertIn('Change the role to member in the same save', ' '.join(form.non_field_errors()))
+        after = PartnerAdmin.objects.get(pk=row.pk)
+        self.assertEqual((after.first_seen_at is not None, sm.open_roles(after)), (True, {sm.ORG_ADMIN}))
+
+    def test_a_cleared_stamp_with_the_role_moved_to_member_saves(self):
+        """The way out the error names: the same save moves the role to member (a bare account, no rows)."""
+        with unjoined():
+            row = make_admin('org_admin', owning_org=self.org, first_seen_at=timezone.now())
+        sm.join(row, sm.ORG_ADMIN)
+        _, saved = _site_save(PartnerAdmin.objects.get(pk=row.pk), True, first_seen_at=None,
+                              role=PartnerAdmin.MEMBER_ROLE)
+        self.assertEqual((saved.role, saved.first_seen_at, sm.open_roles(saved)), ('member', None, set()))
+
 
 class WhatStillWorksTest(TestCase):
     def setUp(self):
@@ -189,3 +210,29 @@ class AStampThatWouldJoinNothingIsRefusedTest(TestCase):
         after = PartnerAdmin.objects.get(pk=row.pk)
         self.assertEqual((after.first_seen_at, sm.open_roles(after)), (None, set()))
         self.assertEqual(_label_without_membership(), 0)
+
+
+class TheLockedRowIsCheckedAgainTest(TestCase):
+    def test_a_stale_tab_cannot_un_archive_an_org_admin_archived_since(self):
+        """Round 2 (Low 1): the form passes (a plain edit of a never-signed-in org admin), then another tab
+        archives the row before `save_model` runs. The stale form still holds archived_at=None, so the save
+        would be an un-archive. Only the locked-row re-check sees it (the result is no member, so the
+        after-save guard does not): `PermissionDenied`, and nothing of this save is written."""
+        org = make_org()
+        with unjoined():
+            row = make_admin('org_admin', owning_org=org, first_seen_at=None)
+        model = get_user_model()
+        request = RequestFactory().post('/django-admin/')
+        request.user = model.objects.create_superuser('site-admin', 'site-admin@example.test', 'x')
+        model_admin = PartnerAdminAdmin(PartnerAdmin, django_admin.site)
+        stale = PartnerAdmin.objects.get(pk=row.pk)
+        form_class = model_admin.get_form(request, stale, change=True)
+        data = _form_data({**model_to_dict(stale, fields=form_class.base_fields), 'name': 'ZZ Stale Tab'})
+        form = form_class(data=data, instance=stale)
+        self.assertTrue(form.is_valid(), form.errors)   # `clean` passed against the row as it was
+        archived = timezone.now()
+        PartnerAdmin.objects.filter(pk=row.pk).update(archived_at=archived, is_active=False)   # the other tab
+        with self.assertRaises(PermissionDenied):
+            model_admin.save_model(request, form.save(commit=False), form, change=True)
+        after = PartnerAdmin.objects.get(pk=row.pk)
+        self.assertEqual((after.archived_at, after.name), (archived, row.name))

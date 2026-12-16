@@ -164,11 +164,16 @@ LEAD_LABEL_REFUSED = (
     'This screen cannot make someone an organisation admin here: the lead pages read the Organisation admin '
     'membership, and this save would not open it. Invite or re-invite them as an organisation admin from the '
     'Team page (a signed-in member may be switched to it here).')
+#: TD-1020 round 2: clearing a member organisation admin's first-seen stamp closes the membership for good.
+LEAD_STAMP_CLEAR_REFUSED = (
+    'This screen cannot clear the first sign-in of an organisation admin and keep the label: this save closes '
+    'their Organisation admin membership, and a later sign-in would not open it again. Change the role to '
+    'member in the same save, then invite or re-invite them from the Team page.')
 
 
 class PartnerAdminAdminForm(forms.ModelForm):
-    """TD-1020: a create, an un-archive, or a switch of a non-member that would write the `org_admin` label
-    is refused here, with the screen's own error (`_lead_label_refused`)."""
+    """TD-1020: a create, an un-archive, or a switch of a non-member that would write the `org_admin` label,
+    or a cleared stamp that keeps it, is refused here with the screen's own error (`_lead_label_refused`)."""
 
     class Meta:
         model = PartnerAdmin
@@ -181,8 +186,9 @@ class PartnerAdminAdminForm(forms.ModelForm):
         old = PartnerAdmin.objects.filter(pk=inst.pk).first() if inst.pk else None
         new = SimpleNamespace(**{f: cleaned[f] if f in cleaned else getattr(inst, f)
                                  for f in ('role', 'archived_at', 'first_seen_at')})
-        if _lead_label_refused(old, new):
-            raise forms.ValidationError(LEAD_LABEL_REFUSED)
+        refused = _lead_label_refused(old, new)
+        if refused:
+            raise forms.ValidationError(refused)
         return cleaned
 
 
@@ -216,7 +222,9 @@ class PartnerAdminAdmin(admin.ModelAdmin):
           - an un-archive here joins nothing (as Restore): an org admin Adds them back.
         TD-1020: the `org_admin` label is never left without its open membership (the lead tier reads the
         membership since S6c). A create, an un-archive or a non-member's switch to it is refused (the form,
-        and again here on the locked row); only a member's switch writes it (`switch_label` joins). A save
+        and again here on the locked row); only a member's switch writes it (`switch_label` joins).
+        Clearing a member org admin's stamp while keeping the label is refused too (the close below would be
+        for good: a later sign-in has no open invitation to join by); the role goes to member in that save. A save
         that still ends with a signed-in, unarchived `org_admin` row and no membership (a stamp with no open
         invitation: `arrive` joins nothing) is refused whole (`PermissionDenied`, all rolled back).
         A delete here is refused by the membership's PROTECT (S6a review F4, TD in
@@ -225,8 +233,9 @@ class PartnerAdminAdmin(admin.ModelAdmin):
         from django.db import transaction
         with transaction.atomic():
             old = PartnerAdmin.objects.select_for_update().get(pk=obj.pk) if change else None
-            if _lead_label_refused(old, obj):   # TD-1020: the form refused it; a row moved since is re-checked
-                raise PermissionDenied(LEAD_LABEL_REFUSED)
+            refused = _lead_label_refused(old, obj)   # TD-1020: the form checked; a row moved since is re-checked
+            if refused:
+                raise PermissionDenied(refused)
             stamp = None
             if (obj.first_seen_at is not None and obj.archived_at is None
                     and (old is None or old.first_seen_at is None)):
@@ -258,17 +267,21 @@ def _member(row):
 
 
 def _lead_label_refused(old, new):
-    """TD-1020: True when a save from ``old`` (the row before, None on a create) to ``new`` would WRITE the
-    `org_admin` label on an unarchived row that no join here follows: a create (it can hold no invitation,
-    so even its sign-in would join nothing), an un-archive (the archive closed every row; Restore writes a
-    bare account instead), or a switch of somebody who is not a member before and after. A member's switch
-    (`switch_label` joins it), an archived row and a row already labelled so (a plain edit) pass."""
+    """TD-1020: the refusal text (None to allow) for a save from ``old`` (the row before, None on a create) to
+    ``new`` that would leave the `org_admin` label on an unarchived row with no join here to follow it: a
+    create (it can hold no invitation, so even its sign-in would join nothing), an un-archive (the archive
+    closed every row; Restore writes a bare account instead), a switch of somebody who is not a member before
+    and after, or (round 2) a member org admin whose first-seen stamp is cleared with the label kept
+    (`_membership_follows` closes every row, and the next sign-in joins nothing: its invitation is accepted).
+    A member's switch (`switch_label` joins it), an archived row and a plain edit of an org admin pass."""
     from . import staff_permissions as sp
     if new.role != sp.LEAD_ROLE or new.archived_at is not None:
-        return False
+        return None
     if old is None or old.archived_at is not None:
-        return True
-    return old.role != sp.LEAD_ROLE and not (_member(old) and _member(new))
+        return LEAD_LABEL_REFUSED
+    if old.role != sp.LEAD_ROLE:
+        return None if _member(old) and _member(new) else LEAD_LABEL_REFUSED
+    return LEAD_STAMP_CLEAR_REFUSED if _member(old) and not _member(new) else None
 
 
 def _lead_label_alone(old, obj):
