@@ -6,6 +6,7 @@
  */
 import type { AdminApplicantDocument, AdminScholarshipDetail } from '@/lib/admin-api'
 import { utilityBillValues } from '@/lib/cockpitDocFacts'
+import { figureText } from '@/lib/figureText'
 
 export interface BillChecks {
   holder: string
@@ -50,7 +51,7 @@ export function billChecksFor(d: AdminApplicantDocument, app: AdminScholarshipDe
     billAddress: (c.address || '').trim(),
     appNames,
     appAddress: [app.address, app.postal_code, app.city].map((s) => (s || '').trim()).filter(Boolean).join(', '),
-    billMonth: (c.bill_month || '').trim(),
+    billMonth: figureText(c.bill_month),
     amount: pick('amount')?.value ?? '',
     period: pick('period')?.value ?? '',
     nameNote: c.name_note || '',

@@ -7,6 +7,7 @@
  */
 
 import { higherResultsFacts, slipHigherFacts } from '@/lib/higherResultsFacts'
+import { figureText } from '@/lib/figureText'
 import type { AdminApplicantDocument } from '@/lib/admin-api'
 
 // ── Per-document verification facts (Sprint 2 redesign) ──────────────────────
@@ -355,15 +356,6 @@ export interface UtilityValue {
   /** the display value, OR a valueKey (i18n) for a fixed word like "none" */
   value?: string
   valueKey?: string
-}
-
-/** A stored figure as trimmed text: strings are trimmed, a finite non-zero number becomes its text,
- *  anything else (null, 0, NaN, boolean, object) becomes ''. A figure saved as a number must not
- *  crash the shared chip code (TD-1083). */
-function figureText(v: unknown): string {
-  if (typeof v === 'string') return v.trim()
-  if (typeof v === 'number' && Number.isFinite(v) && v !== 0) return String(v)
-  return ''
 }
 
 function _formatRm(s: string): string {

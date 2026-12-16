@@ -12,6 +12,7 @@
 import type { ReactNode } from 'react'
 import type { ApplicantDocument } from '@/lib/api'
 import { formatNric } from '@/lib/scholarship'
+import { figureText } from '@/lib/figureText'
 import { DocChip } from '@/components/DocChip'
 import type { DocChipData } from '@/lib/docChips'
 import { incomeActionKey } from '@/lib/incomeStudentChips'
@@ -148,7 +149,7 @@ export function UtilityChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: 
   return (
     <div className="mt-2 rounded-xl border border-ground-100 bg-ground-50/60 px-3 divide-y divide-ground-100">
       {chipRows(chips, t, { address: chk.address }, billActionKey, 'scholarship.docs.utilityCheck.')}
-      {chk.monthly_bill?.trim() && !capped ? row(t('scholarship.docs.utilityCheck.monthlyBill'), chk.monthly_bill.trim()) : null}
+      {figureText(chk.monthly_bill) && !capped ? row(t('scholarship.docs.utilityCheck.monthlyBill'), figureText(chk.monthly_bill)) : null}
     </div>
   )
 }

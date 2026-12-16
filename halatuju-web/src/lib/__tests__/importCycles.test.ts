@@ -120,6 +120,7 @@ function loops(g: Graph, valueOnly: boolean): string[][] {
  */
 const KNOWN_TYPE_LOOP = [
   'lib/admin-api/applications.ts',
+  'lib/admin-api/assignment.ts', // joined by TD-788 (batch 34); import type only, no runtime loop
   'lib/admin-api/interviews.ts',
   'lib/admin-api/lifecycle.ts',
   'lib/admin-api/resolution.ts',

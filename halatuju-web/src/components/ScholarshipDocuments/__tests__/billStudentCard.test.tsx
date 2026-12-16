@@ -55,4 +55,10 @@ describe('the student bill card', () => {
       expect(word?.textContent).toBeTruthy()
     }
   })
+
+  it('a monthly charge stored as a number shows and does not throw (TD-1083)', () => {
+    const { container } = render(<UtilityChecklist doc={doc({ monthly_bill: 84.2 })} t={t} />)
+    expect(container.textContent || '').toContain('84.2')
+  })
 })
+
