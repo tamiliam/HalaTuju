@@ -805,6 +805,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1169** - ocr_document returns without the text_source key when the file cannot be fetched - low
 - **TD-1170** - slip_ic.py spells the text-source words itself instead of importing them from ocr_keep - low
 - **TD-1171** - The lead's IC ruling keeps 2 digits off as red; the owner may choose grey (reply code g2) - low
+- **TD-1172** - An approved future-year STR is Probable on the card (14 Dec ruling) but still counts as breached for the income gate and the coach - medium
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -12575,11 +12576,11 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 
 **Owner direction (16 Dec 2026).** Fix it in the genuineness check, not in the name reader (`vision/mykad.py`, `vision/ocr.py`, `vision/ic.py`). It is separate from Gopal 2.0 (Gopal G1b does not depend on it). Not a hotfix: no change during the freeze, it waits until after v3.2.0.
 
-**Fix options for the builder to bring to the owner.** (a) A code rule on the stored markers: no face photo means the status cannot be `genuine`. No new AI call; it can apply to stored reads. (b) A prompt change: tell Gemini that the back of a card alone is not an acceptable MyKad. The owner also picks the status for a back: `suspect` (amber Type, "we check") or `not_ic` (red Type, which caps Name and IC No red).
+**Chosen fix (owner, 16 Dec 2026, reply "a"): move the MyKad to a signature score, like the other scored documents.** Today the IC is the only document whose genuineness is Gemini's overall verdict; every other checked type is scored from its marks (`genuineness/__init__.py` `assess`, `vision/authenticity.py` `add_read_authenticity`; STR falls back to the overall verdict only for a page that matches none of its three known forms). The IC was built on 2026-06-12, before the signature method (2026-06-16, `docs/decisions.md` "Results-slip genuineness = probabilistic SIGNATURE score"), and was never moved. The new IC score is a weighted probability over the 8 markers Gemini already reports and the code already stores (`_IC_GENUINENESS_MARKERS`: header words, MALAYSIA, IDENTITY CARD, the MyKad wordmark, WARGANEGARA, face photo, chip, physical card), with the text markers matched in the OCR text where possible, mapped to the shared bands (`genuineness/bands.py` `band_for`: 0.70 / 0.35). Gemini's overall `verdict` is kept as a stored field but no longer decides the status. Rejected: (b) a prompt change only (keeps the overall verdict that missed all 12 backs), and a wider move of other types (none has a known problem). The owner still picks the status a back gets: `suspect` (amber Type, "we check") or `not_ic` (red Type, which caps Name and IC No red); the weights decide it.
 
-**Before any build.** A read-only count of all `ic` and `parent_ic` uploads with status `genuine` and `has_face_photo` false, to see whether real fronts would be hit; and the effect on the bands.
+**Before any build.** Read-only counts on the stored markers of all `ic` and `parent_ic` uploads: the marker pattern of `genuine`, `suspect` and `not_ic` pages, and how many current `genuine` pages would move band under the proposed weights (real fronts must not be hit); and the effect on the card bands. The weights are set from these counts, the same way the results-slip bands were calibrated on a labelled set. Stored markers allow a re-score with no new AI call; that re-score is a job run only on the owner's word.
 
-**Rails.** Either option changes the `ic` genuineness model: MODEL_VERSION bump plus a `model_versions/ic.json` entry (`tests/test_model_versions.py`), Opus build, adversarial review, owner phone check (identity rule). Old pages are re-read only as a job on the owner's word.
+**Rails.** The fix changes the `ic` genuineness model: MODEL_VERSION bump plus a `model_versions/ic.json` entry (`tests/test_model_versions.py`), Opus build, adversarial review, owner phone check (identity rule). Old pages are re-read only as a job on the owner's word.
 
 **Left as it is (owner).** The name reader still reads card print as the name, so the Name row says "does not match". This is not to be changed. *(A - S)*
 
@@ -12619,6 +12620,9 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 
 **Raised 16 Dec 2026 (part 1.9 / TD-1044; open until the owner answers).** The lead's IC ruling keeps 2 digits off as red. The owner may choose grey for up to 2 wrong digits (reply code g2). Open until the owner answers. *(A - S)*
 
+### [TD-1172] An approved future-year STR is Probable on the card (14 Dec ruling) but still counts as breached for the income gate and the coach - medium
+
+**Raised 16 Dec 2026 (found while writing the Gopal 2.0 plan; not fixed; money rule).** The owner ruling of 14 Dec 2026 (`docs/decisions.md`, "Two STR rules on the new Income card") says an approved STR of a future year (for example 2027) is Probable and does not block. The Income card follows it: the Year chip is red (`doc_chips_income.py` `_V12_STR_YEAR['future'] = 'not'`, pinned by `tests/test_req90_p2f1_income_chips.py` `test_the_year_stays_in_the_year_chip`), which costs 3 points and lands on Probable. Two other places still follow the older TD-403 ruling (2026-10-26), where a later year is breached: `income_engine/evidence.py` `str_not_breached` returns False for `future` (through `STR_NOT_THIS_YEAR_STATES = ('stale', 'future')`, `income_engine/str_route.py` line 62), so the salary-route documents stay compulsory at the gate; and `future` is in `STR_COACH_STATES` (`str_route.py` line 59), so the student is coached to change the page. **Before any fix:** the builder confirms on a test application whether a future-year STR stops submission today, and lists every caller of `str_not_breached` and `STR_NOT_THIS_YEAR_STATES`. **Fix (after v3.2.0):** make the gate and the coach agree with the 14 Dec ruling, or bring the conflict to the owner if the ruling meant the card only. Gopal 2.0 says only "we will check this page" for a future-year STR until this closes (Gopal plan, G2a). Money rule: Opus build, adversarial review, owner phone check. *(A - S)*
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 
