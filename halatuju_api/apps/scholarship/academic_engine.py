@@ -708,11 +708,11 @@ def semester_check(doc) -> dict:
     vf = doc.vision_fields if isinstance(getattr(doc, 'vision_fields', None), dict) else {}
     if not vf.get('student_verdict'):
         return None
-    from . import vision
+    from . import stored_figure, vision
     f = vf.get('fields', {}) if isinstance(vf.get('fields'), dict) else {}
     name = (f.get('name') or '').strip()
     nric = (f.get('nric') or '').strip()
-    cgpa = (f.get('cgpa') or '').strip()
+    cgpa = stored_figure.figure_text(f.get('cgpa'))   # TD-1083: a CGPA stored as a number
     profile = getattr(getattr(doc, 'application', None), 'profile', None)
     sname = (getattr(profile, 'name', '') or '').strip()
     snric = (getattr(profile, 'nric', '') or '').strip()

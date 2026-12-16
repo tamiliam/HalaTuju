@@ -6,6 +6,7 @@ Moves only: not a line of this body was reworded. See `__init__.py`.
 from __future__ import annotations
 
 from ..read_errors import ic_second_opinion_deferred
+from ..stored_figure import figure_text
 from .buckets import _name_bucket
 from .identity_checks import _member_ic_doc, chain_verified_earner
 from .match_bands import (GREEN, GREY, RED, chained_link, chip_status, guardian_link_rows,
@@ -179,7 +180,7 @@ def student_income_support_check(doc):
     sv = (getattr(doc, 'vision_fields', None) or {}).get('student_verdict', '')
     return {
         'name': (f.get('name', '') or '').strip(),
-        'amount': (f.get('amount', '') or '').strip(),
+        'amount': figure_text(f.get('amount')),          # TD-1083: a stored number too
         'issuer': (f.get('issuer', '') or '').strip(),
         'kind': (f.get('kind', '') or '').strip(),
         'read_status': 'read' if sv == 'ok' else 'unread',

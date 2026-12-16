@@ -722,7 +722,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1080** - Case 95 has no readable income on file - medium
 - **TD-1081** - The api build takes about 61 minutes against a 4200 second limit - medium
 - **TD-1082** - When we refuse an EPF figure, the student is asked nothing - medium
-- **TD-1083** - A figure stored as a number crashes the shared chip code - medium
+- ~~**TD-1083** - A figure stored as a number crashes the shared chip code - medium~~ **Closed per the body (FIXED 2026-12-17, batch 46; API half, the web half is still to do in the same batch).**
 - **TD-1084** - A failed role check on a token renewal closes the admin page - medium
 - **TD-1085** - A failed first load on the case page or the Profile page no longer retries - medium
 - **TD-1086** - The saved institution name on a confirmed degree is the raw text (17 of 31) - medium
@@ -857,6 +857,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1243** - The admin NRIC check and the student-side age reading disagree on a current-year later date - low
 - **TD-1244** - A round code skips the round's own is_active check - low
 - **TD-1245** - A round code and a programme code are not checked to agree - low
+- **TD-1285** - Names, IC numbers and addresses stored as non-text still crash the same checks; a numeric semester CGPA reads as unread - low
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -12271,9 +12272,11 @@ Limits: it reads the source and does not run it, so a rare spelling can pass. Kn
 
 (Was TD-NEW-epf-refused-figure-asks-nothing.) **Raised 14 Dec 2026 (monthly audit 14, register part 2).** When the EPF reader's figure is refused (for example it does not fit the last contribution), the student is not asked for the real figure or a clearer paper, so the income stays unknown. Related: TD-1080. *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
 
-### [TD-1083] A figure stored as a number crashes the shared chip code - medium
+### [TD-1083] A figure stored as a number crashes the shared chip code - medium - FIXED 2026-12-17 (batch 46)
 
 (Was TD-NEW-stored-number-crashes-chip.) **Raised 14 Dec 2026 (monthly audit 14, register part 2).** A stored figure that is a number (not text) crashes the shared chip code. A crash on a card is worse than a wrong chip. **Fix:** read the figure through one helper that accepts both, with a test for a number. *Written from the lead's brief of 14 Dec; not read in code by the register helper. Severity set by the register helper; the lead may change it.*
+
+**FIXED 2026-12-17 (batch 46, branch td/batch-46, not live; API half).** The crash was not in the chip code (`doc_chips._trim` and `doc_chips_income._amount` already accept a number) but in the checks the case serializer builds (`serializers/documents.py` `get_income_proof_check`, `get_utility_check`, `get_support_doc_check`, none of which catch it): they called `.strip()` on the raw stored value. New helper `apps/scholarship/stored_figure.figure_text`: text is trimmed; a finite, non-zero int or float that is not a bool becomes its text; anything else (0 included) is blank, so every input that did not crash gives the same answer as before. Used at five sites: `income_engine/identity_checks.py` (EPF average contribution, and every income-proof value: salary amount and period, months counted, year), `income_engine/utilities.py` (monthly bill, unpaid balance), `income_engine/doc_checks.py` (support document amount), `academic_engine.semester_check` (CGPA). Tests: `tests/test_stored_figure.py` (a number and the same figure as text give the same check and the same chips; 5 of 9 fail on the old code with `AttributeError`). `stored_figure` joins the verdict_engine file list (`model_table.py`); its digest moved and is recorded as `also_ok` under 2026-12-16.4 (no version bump: no working answer changes). **Still to do in the same batch: the web half**, `cockpitDocFacts.ts` `utilityBillValues` (lines 383, 387, 392) calls `.trim()` on the same values. What stays open on the API side is TD-1285.
 
 ### [TD-1084] A failed role check on a token renewal closes the admin page - medium
 
@@ -13051,6 +13054,12 @@ Owner ruling the same day (`docs/decisions.md`, commit 46bb69f35): "confirm it a
 ### [TD-NEW-batch37-dead-functions] Five functions nothing calls - Low - FIXED (2026-12-17)
 
 **Found and fixed 2026-12-17 (batch 37).** A count of every use of each top-level API function name (source and tests) found five with one hit, their own `def`: `apply_copy.is_configured`, `optional_asks.is_optional`, `partner_comms.template_state`, `scheduling._reviewer_phone`, `eval/offer_s4_dry_run.s4_fields`. Deleted. Proof: `apps/scholarship/tests/test_batch37_dead_code.py` fails on the old code (all five defined); `test_code_standards`, `test_partner_comms`, `test_optional_asks` and `test_interview_scheduling` stay green. The same count also lists `fact_bands.has_rule_not_met`, `pdf_pages.page_text_hidden` / `pdf_page_text`, `doc_parse._parse_bc` / `_parse_water` / `_parse_school_leaving`, `verdict_engine._doc_assist_verdict`, `offer_agency._names_word`, `salary_doc._count_groups` and `offer_parse_lanes.diagnose_usm`: not touched, they sit in model digest sources (or in identity code) and need a version bump.
+
+## Raised 17 Dec 2026 - batch 46 (TD-1285)
+
+### [TD-1285] Names, IC numbers and addresses stored as non-text still crash the same checks; a numeric semester CGPA reads as unread - Low
+
+**Raised 2026-12-17, from the TD-1083 fix (batch 46); not fixed.** TD-1083 made the stored FIGURES safe (`stored_figure.figure_text`). The same builders still call `.strip()` on the raw stored name, IC number and address (`income_engine/identity_checks.py` `student_income_proof_check` name and nric, `proof_identity`; `income_engine/utilities.py` `utility_check` name and address; `income_engine/doc_checks.py` name, issuer, kind; `academic_engine.semester_check` name and nric), so a non-text value there would still crash the case page. These fields are read as text, so it is less likely than a number in a figure field. Separately, on a semester-reader read `semester_status.cgpa_status` does not count a CGPA stored as a number as read (its status falls to the reader state, not 'read'), because `vision/semester_read.cgpa_text` gives '' for anything not text (`_one_line`) (the served CGPA value itself is right since TD-1083). **Fix idea:** one text helper for the identity fields (blank for non-text, never a crash), and let `cgpa_text` take a number through `figure_text`; check whether `cgpa_text` sits in a model digest first. *(A - S)*
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 

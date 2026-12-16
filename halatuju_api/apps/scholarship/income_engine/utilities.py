@@ -10,6 +10,7 @@ import datetime
 import re
 
 from ..document_snapshot import latest_doc, live_docs
+from ..stored_figure import figure_text
 from ..vision import canonical_name_tokens, relationship_name_match as name_match
 from .identity_checks import _roster_candidates
 from .salary_figures import _arrears_amount, _doc_fields, _parse_rm
@@ -353,8 +354,8 @@ def utility_check(doc, today=None):
     return {
         'name': name,
         'address': (f.get('address', '') or '').strip(),
-        'monthly_bill': (f.get('amount', '') or '').strip(),
-        'unpaid_balance': (f.get('unpaid_balance', '') or '').strip(),
+        'monthly_bill': figure_text(f.get('amount')),               # TD-1083: a stored number too
+        'unpaid_balance': figure_text(f.get('unpaid_balance')),
         'address_status': getattr(doc, 'vision_address_match', '') or '',
         'current_status': _utility_currency(f, today),
         # Standardised 'MMM YYYY' period for the cockpit values line (same date as current_status).

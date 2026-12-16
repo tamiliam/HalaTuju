@@ -13,6 +13,7 @@ from types import SimpleNamespace
 from ..document_snapshot import latest_doc, live_docs
 from ..doc_parse_epf import epf_shown_balance, epf_shown_date
 from ..read_errors import ic_second_opinion_deferred
+from ..stored_figure import figure_text
 from ..vision import nric_close, relationship_name_match as name_match
 from .buckets import _name_bucket, _nric_bucket
 from .relationships import (marker_out_of_place, member_relationship_status,
@@ -541,14 +542,14 @@ def student_income_proof_check(doc):
         # The contribution income figure is the AVERAGE over the months shown (steadier than
         # one row; RM0.00 when the statement shows no contributions — a 'no active salary'
         # signal). The lifetime balance + statement date + member address are context.
-        avg = (f.get('avg_monthly_contribution') or f.get('monthly_contribution') or '').strip()
+        avg = figure_text(f.get('avg_monthly_contribution') or f.get('monthly_contribution'))
         raw_points = [('avgContribution', avg),
                       ('monthsAveraged', f.get('months_counted')),
                       ('totalAccumulated', epf_shown_balance(f.get('latest_balance'))),   # TD-EPF-DISPLAY: old reads
                       ('statementDate', epf_shown_date(f.get('statement_date')) or f.get('year')
                        or f.get('last_contribution')),
                       ('address', f.get('address'))]
-    points = [{'key': k, 'value': (v or '').strip()} for k, v in raw_points if (v or '').strip()]
+    points = [{'key': k, 'value': figure_text(v)} for k, v in raw_points if figure_text(v)]   # TD-1083
 
     ic = _member_ic_doc(doc.application, member)
     ic_name = (getattr(ic, 'vision_name', '') or '').strip() if ic else ''

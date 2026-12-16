@@ -35,6 +35,7 @@ MODELS = {
             'card_points_income', 'card_chips_income', 'income_informal_cap', 'income_open_reason', 'doc_chips_income',
             'doc_chips_relationship',
             'slip_ic_match',
+            'stored_figure',    # TD-1083: a figure stored as a number reads as its text (income_engine checks)
             'income_shown',     # TD-1174 (b): the per-earner answer reads pension_epf_skipped
             )] + [f'{_G}/bands.py', f'{_G}/offer_wing.py',   # TD-1044 B: a results page's IC
                   f'{_APP}/income_engine/*.py'],
