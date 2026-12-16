@@ -12642,9 +12642,11 @@ reviewer mail no invite was sent; then retry the move later or say so in the stu
 
 **Left as it is (owner).** The name reader still reads card print as the name, so the Name row says "does not match". This is not to be changed. *(A - S)*
 
-### [TD-1163] The new slip IC reason codes are not in the vocab_engine vocabulary - low
+### [TD-1163] The new slip IC reason codes are not in the vocab_engine vocabulary - low - FIXED (2026-12-16)
 
 **Raised 16 Dec 2026 (part 1.9 / TD-1044; found, not fixed).** The reason codes written by `slip_ic_match.py` and the chip code are missing from `eval/replay/vocab_engine.py`, so the replay scrubber would hash them. Checked by grep on 16 Dec: missing are `slip_ic_not_captured`, `not_stamped`, `no_ic`, `not_whole`, `one_digit` and `only_differs` (reasons), and the record keys `slip_ic_reader`, `slip_ic_source` and `nric_reason`. Present: `no_ref`, `nric_status`. (`not_printed` is also missing and is older.) **Fix idea:** add them by a reviewed change to the vocabulary, as its header says, never at run time. *(A - S)*
+
+  **Fixed 2026-12-16 (batch 27).** Added to `halatuju_api/apps/scholarship/eval/replay/vocab_engine.py` in alphabetical place: the reasons `slip_ic_not_captured`, `not_stamped`, `no_ic`, `not_whole`, `one_digit`, `only_differs` and the record keys `slip_ic_reader`, `slip_ic_source`, `nric_reason`, with a dated line in its docstring. Eval tool only: nothing a student or officer sees changes. Test: `apps/scholarship/tests/test_td1163_slip_ic_vocab.py` (`TheSlipICCodesAreKnownToTheReplayVocabulary`: every reason string `slip_ic_match` returns, the chip code and the record keys are known to the scrubber, and the scrubber keeps them; a new reason added later fails it until reviewed). Fails on the old vocabulary (unknown reasons `no_ic`, `not_stamped`, `not_whole`, ...; the record keys dropped as `!dropped_keys`); passes now. `not_printed` (older, not in this item's list) is still missing.
 
 ### [TD-1164] poly_diploma_parse can read an IC on page 2, but a Diploma slip IC never colours a chip - low
 

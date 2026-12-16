@@ -14,6 +14,7 @@ All notable changes to this project will be documented in this file.
 - fix: TD-1149 follow-up: the sweep logs under the package logger ('apps.scholarship.services', as the logger-name guard requires) and its test uses an agreed fake IC (birth date 030303). Also logged TD-1175 (not fixed).
 - docs: TD-1174 index pointer added (main's pension entry had none); new TD-1176 (Low): test_messages_in_schedule_payload failed once in the full suite on 562b36349 and passed alone, likely a same-timestamp order with no tiebreak (not fixed).
 - fix: TD-1175 and TD-1150 (batch 27) a card's once-only try mark (`count_try_once`) and its note are written in one transaction (`_count_once_with`) on the upload path and the late-IC sweep; a failed note or a database error leaves no mark, so the next judging counts the try. Tests `TheMarkAndTheNoteTogether` in `test_after_lock_sweep.py`.
+- fix: TD-1163 (batch 27) the slip IC reasons and the record keys slip_ic_reader, slip_ic_source and nric_reason join the replay vocabulary (`vocab_engine.py`), so the replay scrubber keeps them. Test `test_td1163_slip_ic_vocab.py`. not_printed still missing.
 
 ### Audit fix part 2.0 (2026-12-16, branch docs/audit-s2-pension, docs only)
 
