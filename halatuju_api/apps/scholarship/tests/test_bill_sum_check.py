@@ -246,6 +246,59 @@ class TestRoundTwo(SimpleTestCase):
         self.assertEqual(_figures(_read(shape, _ai('RM190.40'))), ('RM48.21', 'RM190.40'))
 
 
+# Review round 2 probes: the older bill with inline labels, or with variant labels on their own lines.
+_OLDER_INLINE = _OLDER.replace('Tunggakan\nRM 100.00', 'Tunggakan RM 100.00').replace('Jumlah Bil\nRM 150.00',
+                                                                                     'Jumlah Bil RM 150.00')
+_OLDER_VARIANT = _OLDER.replace('Tunggakan\n', 'Tunggakan (RM)\n').replace('Jumlah Bil\n', 'Jumlah Bil Anda\n')
+_OLDER_READ = {**_ai('RM50.00', 'RM100.00'), 'billing_period': '04.03.2026 - 03.04.2026'}
+
+
+class TestExactlyOneBill(SimpleTestCase):
+    """rev75 round 2: the check acts only on a text that holds exactly one bill."""
+
+    def _left_alone(self, text, answer):
+        out = _read(text, answer)
+        self.assertNotIn(BILL_SUM_CHECK_KEY, out)
+        self.assertEqual(_figures(out), (answer['amount'], answer['unpaid_balance']))
+
+    def test_an_older_bill_first_with_inline_or_variant_labels(self):
+        for label, older in (('inline', _OLDER_INLINE), ('variant', _OLDER_VARIANT)):
+            with self.subTest(older=label):
+                self._left_alone(older + _BILL, _OLDER_READ)           # the AI read the older bill right
+                self._left_alone(older + _BILL, _ai('RM190.40'))      # even a wrong read: not one bill
+
+    def test_a_blank_period_with_the_older_bill_second(self):
+        self._left_alone(_BILL + _OLDER_INLINE, {**_OLDER_READ, 'billing_period': ''})
+        self._left_alone(_BILL + _OLDER_VARIANT, {**_OLDER_READ, 'billing_period': ''})
+
+    def test_a_single_bill_with_inline_labels_is_refused(self):
+        # One bill, but the photo proof needs each label on its own line: no proof, so the read stands.
+        inline = _BILL.replace('Tunggakan\nRM 190.40', 'Tunggakan RM 190.40')
+        self.assertIsNone(_proven_money(inline))
+        self._left_alone(inline, _ai('RM190.40'))
+
+    def test_the_period_must_come_before_the_box(self):
+        period = 'Tempoh Bil\n04.04.2026 - 03.05.2026\n'
+        late = _BILL.replace(period, '') + period
+        self.assertIsNotNone(_proven_money(late))
+        self._left_alone(late, _ai('RM190.40'))
+
+    def test_a_blank_amount_beside_a_read_arrears_is_filled(self):
+        out = _read(_BILL, _ai('', 'RM190.40'))
+        self.assertEqual(_figures(out), ('RM48.21', 'RM190.40'))
+        self.assertEqual(out[BILL_SUM_CHECK_KEY], {'version': BILL_SUM_CHECK_VERSION, 'action': 'filled',
+                                                   'changed': ['amount']})
+
+    def test_an_unknown_switch_value_stays_on_and_is_logged_once(self):
+        from apps.scholarship import doc_parse_tnb
+        with mock.patch.object(doc_parse_tnb, '_SWITCH_WARNED', set()), \
+                override_settings(BILL_SUM_CHECK_ENABLED='maybe'):
+            with self.assertLogs('apps.scholarship.doc_parse_tnb', 'WARNING') as logs:
+                self.assertTrue(doc_parse_tnb.bill_sum_check_on())
+                self.assertTrue(doc_parse_tnb.bill_sum_check_on())
+            self.assertEqual(len(logs.records), 1)
+
+
 class TestTheStampIsKept(SimpleTestCase):
     @_ON
     def test_the_labelled_read_carries_the_stamp_and_the_record_keeps_it(self):

@@ -32,6 +32,7 @@ by a setting without a code change). The photo reader itself does not read that 
 from __future__ import annotations
 
 import datetime
+import logging
 import os
 import re
 from typing import Optional
@@ -407,29 +408,45 @@ def ai_money_cents(value) -> Optional[int]:
     return -cents if (m.group(1) or m.group(2)) else cents
 
 
-def _blank(value) -> bool:
+def _no_figure(value) -> bool:
     return not str(value or '').strip()
 
 
+_SWITCH_OFF, _SWITCH_ON = ('0', 'false', 'no', 'off'), ('', '1', 'true', 'yes', 'on')
+_SWITCH_WARNED: set = set()
+
+
 def bill_sum_check_on() -> bool:
-    """Is the AI-read money check switched on (`BILL_SUM_SWITCH`)? ON when the switch is unset or blank."""
+    """Is the AI-read money check switched on (`BILL_SUM_SWITCH`)? ON when the switch is unset or
+    blank; an unknown value stays ON and is logged once (review round 2, L-b)."""
     value = _switch_value(BILL_SUM_SWITCH)
     if isinstance(value, bool):
         return value
-    return str(value or '').strip().lower() not in ('0', 'false', 'no', 'off')
+    word = str(value or '').strip().lower()
+    if word not in _SWITCH_OFF + _SWITCH_ON and word not in _SWITCH_WARNED:
+        _SWITCH_WARNED.add(word)
+        logging.getLogger(__name__).warning('%s has an unknown value; the bill check stays on', BILL_SUM_SWITCH)
+    return word not in _SWITCH_OFF
+
+
+#: Review round 2 (M1): the lines that mark a bill. One text with more than one of any is not one bill.
+_ONE_BILL_MARKS = (re.compile(r'tempoh\s+bil', re.IGNORECASE).search,
+                   re.compile(r'tunggakan', re.IGNORECASE).match, re.compile(r'jumlah\s+bil', re.IGNORECASE).match)
 
 
 def _one_bill(lines: list) -> bool:
-    """Review M1: exactly one whole-line Tunggakan box and one whole-line Jumlah Bil box. Two bills
-    in one text could prove the OTHER bill's figures, so such a text proves nothing here."""
-    return all(sum(1 for ln in lines if re.match(r'^' + p + r'\.?$', ln, re.IGNORECASE)) == 1
-               for p in (r'tunggakan', r'jumlah\s+bil'))
+    """The text holds exactly ONE bill: exactly one line containing "Tempoh Bil", one line starting
+    with "Tunggakan" (any suffix or inline figure) and one starting with "Jumlah Bil" (any suffix),
+    with the Tempoh Bil line before the Tunggakan line (the proven box). Two bills in one text could
+    prove the OTHER bill's figures, so such a text is never checked."""
+    at = [[k for k, ln in enumerate(lines) if mark(ln)] for mark in _ONE_BILL_MARKS]
+    return all(len(found) == 1 for found in at) and at[0][0] < at[1][0]
 
 
 def _same_period(ai_period, lines: list) -> bool:
     """Review M1: the AI read is of the proven bill: its billing period is blank, or names the same
     two dates as the bill's own Tempoh Bil (`_billing_period`). Anything else → not the same bill."""
-    if _blank(ai_period):
+    if _no_figure(ai_period):
         return True
     got, want = _PERIOD_RE.search(str(ai_period)), _PERIOD_RE.search(_billing_period(lines))
     return bool(got and want) and got.groups() == want.groups()
@@ -443,9 +460,10 @@ def check_ai_bill_sums(text: str, out: dict) -> dict:
     them. Any other disagreement → each disagreeing figure set to the proven one; it is NOT blanked,
     because a blank amount re-asks the student for the bill (`bill_followups` 'amount_unreadable')
     when the bill itself proves the figure. Outside a swap a blank is never filled, except a blank
-    amount beside a corrected unpaid balance (review L3: else the student is asked again). A changed
-    read gets a plain note and the stamp. Review M1: a text with more than one summary box, or an AI
-    read whose billing period is not the proven bill's, is left as it is. Off by `BILL_SUM_SWITCH`."""
+    amount beside a read unpaid balance (review L3 / round 2 L-c: else the student is asked again).
+    A changed read gets a plain note and the stamp. The check acts ONLY on a text that holds exactly
+    one bill (`_one_bill`, review round 2) and an AI read whose billing period is blank or the proven
+    bill's (`_same_period`); anything else is left as it is. Off by `BILL_SUM_SWITCH`."""
     fields = out.get('fields') if isinstance(out, dict) else None
     if not isinstance(fields, dict) or out.get('error') or not bill_sum_check_on():
         return out
@@ -455,20 +473,24 @@ def check_ai_bill_sums(text: str, out: dict) -> dict:
     arrears, charge = proven[1][0], proven[1][1]
     want = {'amount': ai_money_cents(charge), 'unpaid_balance': ai_money_cents(arrears)}
     got = {k: fields.get(k) for k in want}
-    wrong = [k for k in want if not _blank(got[k]) and ai_money_cents(got[k]) != want[k]]
-    if not wrong:
+    wrong = [k for k in want if not _no_figure(got[k]) and ai_money_cents(got[k]) != want[k]]
+    fill = ['amount'] if _no_figure(got['amount']) and not _no_figure(got['unpaid_balance']) else []
+    if not wrong and not fill:
         return out
     shown = f'current charge RM{charge}, arrears RM{arrears}'
     proof, rest = {'amount': f'RM{charge}', 'unpaid_balance': f'RM{arrears}'}, got['unpaid_balance']
     if (ai_money_cents(got['amount']) == want['unpaid_balance'] != want['amount']
-            and (_blank(rest) or ai_money_cents(rest) in (want['amount'], want['unpaid_balance']))):
+            and (_no_figure(rest) or ai_money_cents(rest) in (want['amount'], want['unpaid_balance']))):
         new, action = proof, 'swapped'
         note = (f'The arrears had been read as the current charge. The bill\'s own summary adds up '
                 f'({shown}), so those figures are used.')
-    else:
-        new, action = {k: proof[k] for k in wrong + (['amount'] if _blank(got['amount']) else [])}, 'corrected'
+    elif wrong:
+        new, action = {k: proof[k] for k in wrong + fill}, 'corrected'
         note = (f'This read did not match the bill\'s own summary, which adds up ({shown}), so the '
                 'summary\'s figures are used.')
+    else:
+        new, action = {'amount': proof['amount']}, 'filled'
+        note = f'The current charge had not been read. The bill\'s own summary adds up ({shown}), so it is used.'
     stamp = {'version': BILL_SUM_CHECK_VERSION, 'action': action, 'changed': sorted(new)}
     return {**out, 'fields': {**fields, **new}, 'warnings': list(out.get('warnings') or []) + [note],
             BILL_SUM_CHECK_KEY: stamp}
