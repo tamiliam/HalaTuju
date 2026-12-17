@@ -309,7 +309,7 @@ class AdminReviewerListView(_ReviewersBase):
         from .. import staff_footprint, staff_photo, staff_tables_admin
         # ⚠ T2 review S1: the footprint rides on THIS query (`annotations`), not on a batched
         # `footprints` like the Admins and Mentors lists. That would be one more query, and this list's
-        # budget (`api/v1/admin/reviewers/::GET::*`, 6) is frozen and may not be raised (open question).
+        # budget (`api/v1/admin/reviewers/::GET::*`, 5) is frozen and may not be raised (open question).
         rows = list(self._reviewers(org_id, include_revoked=True)
                     .annotate(**staff_footprint.annotations()))
         work = _reviewer_workloads(rows, organisation_id=org_id)

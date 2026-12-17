@@ -21,7 +21,8 @@ class AdminStaffRoleView(_AdminBase):
     Admin ↔ Finance, Reviewer ↔ QC, nothing else (owner, 2026-10-09; see `staff_lifecycle`). Only
     a super or an org_admin acts, and an org_admin only on somebody `_staff_target_manageable`
     lets them manage — the same fence Revoke, Resend and Delete use, so a row the caller may not
-    touch is 404, never 403, and existence does not leak.
+    touch is 404, never 403, and existence does not leak. TD-1400: judged as the person page's GET judges it
+    (`_writable`: a never-signed-in invitee by its invited role, and hidden from a caller without Invitations).
 
     ``dry_run: true`` answers what the switch WOULD do (``consequence``: the payment finance check
     switching on or off) without writing — the confirmation reads it so it can name the
@@ -43,7 +44,7 @@ class AdminStaffRoleView(_AdminBase):
         if not courses_public.staff_tables.may_manage_team(admin):   # M3b G1 + TD-965 A2: powers or Team Change
             return self._deny_role()
         target = PartnerAdmin.objects.filter(pk=admin_id).first()
-        if target is None or not courses_public.staff_target_manageable(admin, target):
+        if not _writable(admin, target):   # TD-1400: 404 wherever the person page's GET hides it or serves it view-only
             return Response({'error': 'Admin not found', 'code': 'not_found'},
                             status=status.HTTP_404_NOT_FOUND)
         # A body that is not an object, or a role that is not text, is a 400 — never a 500 (L1).
@@ -86,6 +87,26 @@ def _invitee_hidden(admin, target):
     return target.invitations.filter(audience='staff').exists()
 
 
+def _judged_as_invited(admin, target):
+    """TD-1017: the manage fence with a never-signed-in bare invitee judged by the role it was INVITED to, as the People
+    list (`manageable_as_invited`; `invitee_invitations` reads nothing for any other row). ``(manageable, invites)``.
+    TD-1400: ONE rule for the person page's GET and its two write doors (`_writable`)."""
+    from apps.courses import public as courses_public
+    invites = courses_public.invitee_invitations([target]).get(target.pk, [])
+    return courses_public.manageable_as_invited(admin, target, invites), invites
+
+
+def _writable(admin, target):
+    """TD-1400: the fence of the write doors (the permissions PATCH, dry run or save, and the Role PATCH). They answer
+    404 exactly where the GET does not serve the row as manageable: hidden (`_invitee_hidden`: a never-signed-in
+    invitee is Invitations') or view-only (`_judged_as_invited`: a super's org-admin invitee for an org admin), so a
+    write never answers a refusal that tells the caller the row exists. Never wider than the plain fence it replaced
+    (`manageable_as_invited` asks it first). The services' own refusals stay behind it as a second wall."""
+    if target is None or not _judged_as_invited(admin, target)[0]:
+        return False
+    return not _invitee_hidden(admin, target)
+
+
 class AdminStaffPermissionsView(_AdminBase):
     """GET / PATCH admin/admins/<id>/permissions/ — what one person may do (request #39 Sprint 4).
 
@@ -99,14 +120,16 @@ class AdminStaffPermissionsView(_AdminBase):
     The SAME fence as Change role, Revoke, Resend and Delete: only a super or an org_admin knocks, and
     an org_admin only on somebody `_staff_target_manageable` lets them manage (own organisation,
     never an org_admin, super or partner) — anything else is 404, never 403, so existence does not
-    leak. A super passes that fence for everyone, so the service refuses the targets nobody edits
+    leak (TD-1400: the PATCH's fence is `_writable`, the GET's own judgement). A super passes that
+    fence for everyone, so the service refuses the targets nobody edits
     (an org_admin's lead tier, a super, a partner, your own row). The edited person's cached
     `/admin/role/` is not trusted: every gate re-reads the row (`get_admin`) on every request.
     """
 
     def _target(self, request, admin_id, read=False):
         """``read=True`` (the GET): the O10 read fence (`staff_target_readable`, M1a §6): an org admin also
-        OPENS a fellow org admin's page and their own, view-only. Every write keeps the manage fence."""
+        OPENS a fellow org admin's page and their own, view-only. Every write keeps the manage fence, judged as the
+        GET judges it (TD-1400, `_writable`): 404 where the GET hides the row or serves it view-only."""
         from apps.courses.models import PartnerAdmin
         from apps.courses import public as courses_public
         admin = self.get_admin(request)
@@ -117,8 +140,12 @@ class AdminStaffPermissionsView(_AdminBase):
         # T3: the profile and the mentor link ride on this query (the person page's `person` block).
         target = (courses_public.staff_membership.annotate(PartnerAdmin.objects)   # S6b: roles, same query
                   .select_related('reviewer_profile', 'mentor').filter(pk=admin_id).first())
-        fence = courses_public.staff_target_readable if read else courses_public.staff_target_manageable
-        if target is None or not fence(admin, target) or (read and _invitee_hidden(admin, target)):
+        if read:
+            hidden = (target is None or not courses_public.staff_target_readable(admin, target)
+                      or _invitee_hidden(admin, target))
+        else:
+            hidden = not _writable(admin, target)
+        if hidden:
             return None, None, Response({'error': 'Admin not found', 'code': 'not_found'},
                                         status=status.HTTP_404_NOT_FOUND)
         return admin, target, None
@@ -135,9 +162,9 @@ class AdminStaffPermissionsView(_AdminBase):
         # S4 review fix 8: a revoked person is not editable either (the PATCH refuses `not_active`),
         # so the card draws no dead switches; `is_active` lets it say "restore them first".
         # M1a (O10): a page opened through the read fence only (a fellow org admin) is view-only.
-        # TD-1017: a bare invitee is judged by its intended role, as the People list (none read for a signed-in row).
-        invites = courses_public.invitee_invitations([target]).get(target.pk, [])
-        manageable = courses_public.manageable_as_invited(admin, target, invites)
+        # TD-1017: a bare invitee is judged by its intended role, as the People list (none read for a signed-in row);
+        # TD-1400: the same rule as the write doors (`_writable`), so a view-only page's PATCH is the GET's 404.
+        manageable, invites = _judged_as_invited(admin, target)
         # M3c (D1): one rule with the PATCH (`may_edit`): a super may edit an organisation admin's card.
         editable = manageable and spa.may_edit(target, admin)
         # Sprint T2: the person page offers Revoke and Delete as the Admins table does — by one rule

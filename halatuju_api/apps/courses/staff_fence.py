@@ -121,6 +121,13 @@ def manageable_if_restored(caller, target, *, as_inviter=False):
     return False
 
 
+def judged_by_invitation(target):
+    """THE ONE TEST of a row whose label says nothing (TD-1400, review low 1): a never-signed-in bare `member`
+    (`staff_tables.BARE_ROLE`), judged by its staff invitation. `intended_role` reads invitations for exactly these
+    rows and `invitee_invitations` preloads them for exactly these, so the two ask this one home and never drift."""
+    return target.role == staff_tables.BARE_ROLE and target.first_seen_at is None
+
+
 def intended_role(target, *, open_only=False, invitations=None):
     """THE ROLE A NEVER-SIGNED-IN BARE ROW WAS INVITED TO (S6b review R1/R5, one home). An S6b invitee is a
     bare `member` (`staff_tables.invite_account`), so its label says nothing about who it will be: its OPEN
@@ -131,7 +138,7 @@ def intended_role(target, *, open_only=False, invitations=None):
 
     S6b-2c: ``invitations`` (the target's `Invitation` rows, newest first, any audience) is a list a TABLE
     preloaded in ONE query for all its rows (`views_admin._invitations_grouped`): then no query is made here."""
-    if target.role != 'member' or target.first_seen_at is not None:   # `staff_tables.BARE_ROLE`
+    if not judged_by_invitation(target):   # TD-1400 low 1: the one test, shared with `invitee_invitations`
         return target.role
     if invitations is None:
         invitations = target.invitations.filter(audience='staff').exclude(role='').order_by('-created_at', '-pk')
@@ -146,8 +153,9 @@ def invitee_invitations(admins):
     """TD-1017: `views_admin._invitations_grouped` for the rows whose label says nothing, the never-signed-in bare
     `member` rows `intended_role` reads invitations for; every other row reads its label, so ``.get(pk, [])`` is
     right for it. ONE query for a page, none when no such row is on it (the Staff list never lists one, the
-    Reviewers list's budget is frozen). The Staff list, the Reviewers list and detail, and the person page."""
-    bare = [a for a in admins if a.role == staff_tables.BARE_ROLE and a.first_seen_at is None]
+    Reviewers list's budget is frozen). The Staff list, the Reviewers list and detail, the person page and (TD-1400)
+    its two write doors."""
+    bare = [a for a in admins if judged_by_invitation(a)]   # TD-1400 low 1: `intended_role`'s own test
     if not bare:
         return {}
     from .views_admin import _invitations_grouped   # lazy: views_admin re-exports this module

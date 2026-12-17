@@ -238,12 +238,14 @@ ALLOWLIST = {
     'courses/staff_fence.py::manageable_if_restored': ('GATE-LEFT', 'target rule',
         'the caller arm reads manage_team (M3b G1); the TARGET arm stays: an org admin manages only the '
         'manageable roles, never a super or a fellow org admin (list K)'),
-    'courses/staff_fence.py::intended_role': ('GATE-LEFT', 'target rule',
-        "S6b review R1/R5: a bare never-signed-in TARGET is judged by its invitation's intended role (Revoke, "
-        'Delete, Resend, the re-invite and Cancel ask it; Resend reissues it); list K'),
-    'courses/staff_fence.py::invitee_invitations': ('DISPLAY', 'TD-1017 preload',
-        'which rows get the one invitation preload (the never-signed-in bare rows intended_role reads them '
-        'for); a query filter, not a gate: the gate is intended_role (GATE-LEFT)'),
+    # TD-1400 low 1: `intended_role` and the `invitee_invitations` preload ask this ONE test, so they never drift.
+    'courses/staff_fence.py::intended_role': ('DISPLAY', 'TD-1400 query filter',
+        "its one query drops an INVITATION with no role (`exclude(role='')`), not a staff label: the gate is "
+        '`judged_by_invitation` (GATE-LEFT)'),
+    'courses/staff_fence.py::judged_by_invitation': ('GATE-LEFT', 'target rule',
+        "S6b review R1/R5: a bare never-signed-in TARGET is judged by its invitation's intended role "
+        '(`intended_role`: Revoke, Delete, Resend, the re-invite and Cancel ask it; Resend reissues it), and only '
+        'those rows get the one invitation preload (`invitee_invitations`, TD-1017); list K'),
     'courses/staff_fence.py::staff_target_readable': ('GATE-LEFT', 'target rule',
         'M1a O10: the caller arm reads manage_team (M3b G1); the TARGET arm stays: a fellow org admin\'s page '
         'is view-only (list K)'),
@@ -588,12 +590,13 @@ def test_every_lead_tier_read_is_allowlisted_with_its_exact_count():
 #: entries; the 14 left read a TARGET, or wait for M4 / TD-613 / M3c (list K), and were re-labelled.
 #: S3 / M4b (2026-11-23): the four money gates (credit record / cancel / steps, the Vircle ID) read switches;
 #: their entries are DELETED. The 10 left all read a TARGET: no money gate stands on a label. S6b review R1
-#: (2026-12-07) adds `intended_role`, a TARGET read too (a bare invitee judged by its invitation).
+#: (2026-12-07) adds `intended_role`, a TARGET read too (a bare invitee judged by its invitation). TD-1400 (17 Dec):
+#: that one read moved, unchanged, into `judged_by_invitation` (shared with the TD-1017 preload); the set stays 11.
 GATE_LEFT_PINNED = {
     'courses/staff_delete_rules.py::_live_org_admin': 'target rule',
     'courses/staff_delete_rules.py::_org_admins': 'target rule',
     'courses/staff_fence.py::_deletable_now': 'target rule',
-    'courses/staff_fence.py::intended_role': 'target rule',
+    'courses/staff_fence.py::judged_by_invitation': 'target rule',   # TD-1400 low 1: intended_role's read, moved
     'courses/staff_fence.py::manageable_if_restored': 'target rule',
     'courses/staff_fence.py::staff_target_readable': 'target rule',
     'courses/views_staff.py::AdminDeleteView._delete_locked': 'target rule',
