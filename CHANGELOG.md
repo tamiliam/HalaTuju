@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### Batch 81 (2026-12-17, branch td/batch-81, not live)
 
 - fix: TD-1104 the parent-IC question (`earner_ic_missing`, `earner_ic_unreadable`) follows its people: it names whoever is flagged now (plus anyone whose IC read is still owed), adds a newly flagged parent at the asking stage and tells the student again, closes when nobody is left, and reopens for a parent it never named (never after a decline, a waiver or an officer's close). An upload, a late read or a decline replacement acts only when the file is the IC on file for every person named, so one parent's card never answers for the other. Params only, no migration; new `ic_question_people.py`; tests in `test_ic_question_per_person.py`.
+- fix: TD-1104 review rev81. Adding a person asks her for real (the tries and the hold of the people before her are dropped, lead ruling); a question opened again names only the new people, never one who already answered, and an open one never adds back one who answered; a card our read service failed on (a Google failure) never adds a person and lets that person go from a two-person question; a deletion lets the question ask again; every params write is a conditional update. TD-1104 notes that a reopen holds reviewer assignment again and that old wrongly closed rows stay closed. `after_busy_read` docstring says what it does.
 
 ### fix: an old case's held pension counts as income (2026-12-16, branch fix/td-1174-pension-income, not live; api)
 

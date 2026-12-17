@@ -6,16 +6,22 @@ on file for every person it names closes it or replaces her decline. Made-up fil
 from django.utils import timezone
 
 from apps.scholarship import optional_asks
-from apps.scholarship.ic_question_people import ASKED_MEMBERS
+from apps.scholarship.ic_question_people import ASKED_MEMBERS, follow_ic_people
+from apps.scholarship.income_open_reason import CARD_ONLY
 from apps.scholarship.models import ApplicantDocument, ResolutionItem, ScholarshipApplication
 from apps.scholarship.resolution import after_document_deleted, resolve_doc_items_for_upload, sync_resolution_items
+from apps.scholarship.services.queries_sla import open_student_tasks
 from apps.scholarship.tests.factories import create_document
 from apps.scholarship.tests.test_ic_busy_income import UNREADABLE
 from apps.scholarship.tests.test_ic_busy_questions import CARDS, _card, _Questions
+from apps.scholarship.tests.test_ic_render_codes import GOOGLE
 
 MISSING = 'earner_ic_missing'
 BAD = 'Bad image data.'
 TEXT = {'father': CARDS['parent_ic'], 'mother': _card('DEVI A/P MANI', '000101-14-2222')}
+#: The tries and the "our team is checking" hold an ask earns (made up).
+HELD = {'attempts': 3, 'attempt_same_file': True, 'attempt_rejected': True, 'needs_officer_eye': True,
+        'escalated_at': '2026-12-01T00:00:00+00:00', 'held_by': 'not_checked_offer'}
 
 
 class _People(_Questions):
@@ -56,6 +62,19 @@ class _People(_Questions):
     def _item(self, app, code=UNREADABLE):
         item = app.resolution_items.get(code=code, source='system')
         return item.status, (item.params or {}).get('members')
+
+    def _row(self, app, code=UNREADABLE):
+        return app.resolution_items.get(code=code, source='system')
+
+    def _google_card(self, app, old, member):
+        """She sends a new card in place of ``old``, and our read service fails on it (not her fault)."""
+        doc = self._replace(app, old, member, 'bad')
+        self._read(doc, '', GOOGLE)
+        return doc
+
+    def _hold(self, app, members, code=UNREADABLE):
+        """The question has earned tries and the "our team is checking" hold about ``members``."""
+        app.resolution_items.filter(code=code).update(params={'members': members, **HELD})
 
 
 class TheOpenQuestionFollowsItsPeople(_People):
@@ -157,3 +176,157 @@ class TheDecline(_People):
                 item.refresh_from_db()
                 self.assertEqual((item.resolution_doc_id == card.pk, 'declined_reason' not in item.params),
                                  (replaced, replaced))
+
+
+class ANewPersonIsAskedForReal(_People):
+    """Lead ruling, 17 Dec 2026: adding a person drops the tries and the hold the people before her earned."""
+
+    def test_adding_him_drops_her_tries_and_hold(self):
+        app, docs = self._parents(mother='bad', father='good')
+        self._hold(app, ['mother'])
+        self.assertNotIn(self._row(app), open_student_tasks(app))              # held for our team: no wait
+        self._spoil(docs['father'])
+        app = self._sync(app)
+        item = self._row(app)
+        self.assertEqual((item.status, item.params),
+                         ('open', {'members': ['mother', 'father'], ASKED_MEMBERS: ['mother', 'father']}))
+        self.assertIn(item, open_student_tasks(app))                          # she owes it again: the case waits
+
+    def test_opening_again_for_him_drops_them_too(self):
+        app, docs = self._parents(mother='bad', father='good')
+        self._read(docs['mother'], TEXT['mother'])
+        app = self._sync(app)
+        self.assertEqual(self._item(app), ('resolved', ['mother']))
+        self._hold(app, ['mother'])
+        self._spoil(docs['father'])
+        app = self._sync(app)
+        item = self._row(app)
+        self.assertEqual((item.status, item.params), ('open', {'members': ['father'],
+                                                               ASKED_MEMBERS: ['mother', 'father']}))
+
+    def test_letting_one_go_keeps_them(self):
+        app, docs = self._parents(mother='bad', father='bad')
+        self._hold(app, ['father', 'mother'])
+        self._replace(app, docs['mother'], 'mother', 'good')
+        app = self._sync(app)
+        self.assertEqual(self._row(app).params, {'members': ['father'], ASKED_MEMBERS: ['father', 'mother'], **HELD})
+
+
+class TheReopenAsksOnlyTheNew(_People):
+    def test_she_answered_so_only_he_is_asked_and_she_is_not_added_later(self):
+        app, docs = self._parents(mother='bad', father='good')
+        self._read(docs['mother'], TEXT['mother'])
+        app = self._sync(app)
+        self.assertEqual(self._item(app), ('resolved', ['mother']))
+        self._spoil(docs['mother'])
+        self._spoil(docs['father'])
+        app = self._sync(app)
+        self.assertEqual(self._item(app), ('open', ['father']))
+        app = self._sync(app)
+        self.assertEqual(self._item(app), ('open', ['father']))
+
+
+class OnlyWhileTheRowIsAsItWasRead(_People):
+    """Every write holds only while the row is as the sync read it (the check2_confirms pattern)."""
+    WANTED = {UNREADABLE: {'fact': 'income', 'params': {'members': ['mother', 'father']}}}
+
+    def test_an_open_question_she_declined_in_between_is_left(self):
+        for wanted in (self.WANTED, {}):                               # adds a person / closes it
+            with self.subTest(adds=bool(wanted)):
+                app, _docs = self._parents(mother='bad', father='good')
+                stale = self._row(app)
+                self.assertIsNone(optional_asks.decline(self._row(app), 'cannot_get_now'))
+                before = self._row(app)
+                self.assertEqual(follow_ic_people(app, {UNREADABLE: stale}, wanted, True), set())
+                after = self._row(app)
+                self.assertEqual((after.status, after.resolved_by, after.params),
+                                 (before.status, before.resolved_by, before.params))
+
+    def test_a_closed_question_an_officer_or_she_answered_in_between_is_not_opened(self):
+        for how in ('officer', 'declined'):
+            with self.subTest(how):
+                app, docs = self._parents(mother='bad', father='good')
+                self._read(docs['mother'], TEXT['mother'])
+                app = self._sync(app)
+                stale = self._row(app)
+                self.assertEqual((stale.status, stale.resolved_by), ('resolved', 'system'))
+                if how == 'officer':
+                    app.resolution_items.filter(pk=stale.pk).update(resolved_by='officer@example.org')
+                else:
+                    app.resolution_items.filter(pk=stale.pk).update(
+                        params={**stale.params, 'declined_reason': 'cannot_get_now'})
+                self.assertEqual(follow_ic_people(app, {UNREADABLE: stale}, self.WANTED, True), set())
+                self.assertEqual(self._row(app).status, 'resolved')
+
+
+class TheCardOnlyLine(_People):
+    def test_it_never_adds_a_person(self):
+        wanted = {UNREADABLE: {'fact': 'income', 'params': {'members': ['mother', 'father']}, CARD_ONLY: True}}
+        for closed in (False, True):
+            with self.subTest(closed=closed):
+                app, docs = self._parents(mother='bad', father='good')
+                if closed:
+                    self._read(docs['mother'], TEXT['mother'])
+                    app = self._sync(app)
+                before = self._row(app)
+                self.assertEqual(follow_ic_people(app, {UNREADABLE: before}, wanted, True), set())
+                after = self._row(app)
+                self.assertEqual((after.status, after.params), (before.status, before.params))
+
+
+class SheIsToldOnce(_People):
+    def test_a_second_sync_sends_no_second_email(self):
+        app, docs = self._parents(mother='bad', father='good')
+        self._emailed(app)
+        self._spoil(docs['father'])
+        app = self._sync(app)
+        self.assertIsNone(app.query_raised_notified_at)
+        self._emailed(app)
+        app = self._sync(app)
+        self.assertEqual(self._item(app), ('open', ['mother', 'father']))
+        self.assertIsNotNone(app.query_raised_notified_at)
+
+
+class TwoPeopleAndAGoogleFailure(_People):
+    """Our read service failing is not her fault: it never adds a person, and it lets that person go."""
+
+    def test_it_lets_him_go_and_her_good_card_closes_it(self):
+        app, docs = self._parents(mother='bad', father='bad')
+        self._hold(app, ['father', 'mother'])
+        self._emailed(app)
+        his = self._google_card(app, docs['father'], 'father')
+        app = self._sync(app)
+        self.assertEqual(resolve_doc_items_for_upload(app, his), 'ok')
+        app = ScholarshipApplication.objects.get(pk=app.pk)
+        self.assertEqual(self._row(app).params, {'members': ['mother'], ASKED_MEMBERS: ['father', 'mother'], **HELD})
+        app = self._sync(app)                                              # he is not added back
+        self.assertEqual(self._item(app), ('open', ['mother']))
+        self.assertIsNotNone(app.query_raised_notified_at)
+        hers = self._replace(app, docs['mother'], 'mother', 'good')
+        app = self._sync(app)
+        resolve_doc_items_for_upload(app, hers)
+        self.assertEqual(self._item(app), ('resolved', ['mother']))
+
+    def test_it_never_adds_him_to_her_question(self):
+        app, docs = self._parents(mother='bad', father='good')
+        self._hold(app, ['mother'])
+        self._emailed(app)
+        self._google_card(app, docs['father'], 'father')
+        app = self._sync(app)
+        self.assertEqual(self._row(app).params, {'members': ['mother'], **HELD})
+        self.assertIsNotNone(app.query_raised_notified_at)
+
+
+class TheDeletionOfAnAnsweredCard(_People):
+    def test_it_asks_again_about_the_one_who_had_answered(self):
+        app, _docs = self._parents()
+        self.assertEqual(sorted(self._item(app, MISSING)[1]), ['father', 'mother'])
+        his = self._card_for(app, 'father', 'good')
+        app = self._sync(app)
+        self._card_for(app, 'mother', 'good')
+        app = self._sync(app)
+        self.assertEqual(self._item(app, MISSING), ('resolved', ['mother']))
+        self.assertEqual(sorted(self._row(app, MISSING).params[ASKED_MEMBERS]), ['father', 'mother'])
+        ApplicantDocument.objects.filter(pk=his.pk).delete()
+        after_document_deleted(ScholarshipApplication.objects.get(pk=app.pk), 'parent_ic')
+        self.assertEqual(self._item(app, MISSING), ('open', ['father']))

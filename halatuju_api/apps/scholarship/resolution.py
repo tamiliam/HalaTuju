@@ -9,7 +9,7 @@ auto-resolved the moment its code leaves ``verdict.unresolved`` (e.g. the studen
 uploads the STR letter → the income gap clears → the ticket closes). It never
 re-nags an answered item and never touches officer-raised items. The re-asks are the
 student's own deletion of the document (``after_document_deleted``, TD-079) and a parent-IC
-question for a person it never named (``ic_question_people``, TD-1104).
+question for a person it never named, and only that person (``ic_question_people``, TD-1104).
 
 ``CODE_TO_TICKET`` maps the *ticketable* verdict codes → ``{fact, kind, doc_type}``.
 Codes NOT in the map are deliberately excluded from the student queue (confirmed
@@ -31,7 +31,7 @@ from .family_asks import family_raise_is_silent   # family list P2: an old case'
 from .genuineness.offer_issuers import hold_for_officer, officer_must_close, release_not_checked_holds
 from .income_open_reason import CARD_ONLY     # request #90: a reason for the officer's card, never an ask
 from .ic_busy_questions import asked_since, held_open, names_another, without_busy     # 1.1b: a busy IC
-from .ic_question_people import IC_PEOPLE_CODES, another_card_named, follow_ic_people     # TD-1104
+from .ic_question_people import IC_PEOPLE_CODES, answers_everyone, follow_ic_people, forget_answers     # TD-1104
 from .income_str_ownership import hold_if_str_unmatched, str_upload_unmatched
 from .higher_results import TICKETS as _HIGHER_TICKETS, match_verdict as _higher_match_verdict  # S3a
 from . import recent_letter
@@ -284,6 +284,7 @@ def after_document_deleted(application, doc_type):
         if reopened:
             from .services import bump_query_notify_on_new_item
             bump_query_notify_on_new_item(application)
+        forget_answers(application, doc_type)     # TD-1104: the removed card's person may be asked again
     sync_resolution_items(application)
 
 
@@ -428,10 +429,11 @@ def resolve_doc_items_for_upload(application, doc, *, this_person_only=False):
             item_member = ((item.params or {}).get('household_member') or '').strip()
             if item_member and upload_member and item_member != upload_member:
                 continue
-            if this_person_only and (names_another(application, item, doc) or asked_since(item, doc)):
+            # TD-1104: a parent-IC question closes only on the IC on file for every person it names; the people
+            # whose card this is (a Google failure on the father's, say) leave it, and the others are still asked.
+            if item.source == 'system' and item.code in IC_PEOPLE_CODES and not answers_everyone(application, item, doc):
                 continue
-            # TD-1104: a parent-IC question closes only on the IC on file for every person it names.
-            if item.source == 'system' and item.code in IC_PEOPLE_CODES and another_card_named(application, item, doc):
+            if this_person_only and (names_another(application, item, doc) or asked_since(item, doc)):
                 continue
             # V2 (#4): CRITERION-AWARE for income_doc_stale — re-check recency before clearing, so a fresh
             # but STILL-stale salary slip can't silence the "send a current one" ask (the gap persists).

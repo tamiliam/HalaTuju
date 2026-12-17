@@ -92,11 +92,14 @@ def asked_since(item, doc) -> bool:
 
 def after_busy_read(doc_id):
     """An IC that WAS busy has been read again, or settled as a fault of the file: the two steps an upload takes
-    (``upload_read.judge``), on the row as it is now. A good read closes the open questions about that person; a bad
-    one leaves her asked. A Google failure closes them, as it does on an upload: the busy mark is gone, so nothing
-    would come back to an officer's question. Nothing for a replaced or removed copy, or one still busy: a copy that was
-    kept out comes here once it has taken the slot (``upload_read._judge_late_ic``). The caller has checked that it was
-    busy. Never raises: the read is already stored."""
+    (``upload_read.judge``), on the row as it is now: the sync, then the upload matcher for this person only. A good
+    read closes the open questions about that person; a bad one leaves her asked (and a parent-IC question names her
+    if it did not, ``ic_question_people``). A Google failure is accepted, as on an upload (the busy mark is gone, so
+    nothing would come back to an officer's question): it closes a question that names only her, and lets her go
+    from a parent-IC question that also names another person, who is still asked (TD-1104); it never adds her to
+    one. Nothing for a replaced or removed copy, or one still busy: a copy that was kept out comes here once it has
+    taken the slot (``upload_read._judge_late_ic``). The caller has checked that it was busy. Never raises: the read
+    is already stored."""
     from django.db import transaction
     from .models import ApplicantDocument
     from .resolution import resolve_doc_items_for_upload, sync_resolution_items

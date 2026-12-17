@@ -172,12 +172,12 @@ class WhoseQuestion(_Questions):
         self.assertTrue(ic_busy_read_owed(docs['father']))
 
     def test_the_fathers_late_read_answers_nothing_about_the_mother(self):
-        # A Google failure leaves his card unreadable too, so the same question now names him as well (TD-1104).
-        for how, people in ((self._good('parent_ic'), ['mother']), (self._google(), ['mother', 'father'])):
+        # A Google failure on his card is ours, not his to send again: it never adds him (TD-1104).
+        for how in (self._good('parent_ic'), self._google()):
             with self.subTest(error=how.get('error')):
                 app, docs = self._parents(mother='Bad image data.', father=PDF_RENDER_BUSY)
                 self._read(docs['father'], how['text'], how.get('error'))
-                self.assertEqual(self._item(app), ('open', people))
+                self.assertEqual(self._item(app), ('open', ['mother']))
 
     def test_a_question_about_both_waits_for_the_busy_one(self):
         app, docs = self._parents(mother='Bad image data.', father=PDF_RENDER_BUSY, item=['father', 'mother'])
