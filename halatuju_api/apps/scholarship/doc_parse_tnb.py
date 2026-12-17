@@ -23,6 +23,11 @@ A LANE SWITCH (``OCR_FIRST_TNB_PHOTO_ENABLED``, off by default): Gate 1 of the O
 needs 20 held-out bills locked with zero wrong fields against a hand-checked truth set, and the
 cached corpus has no truth set for bills. Until the owner turns it on, `doc_parse` never calls
 this reader. A leaf: it imports only `doc_parse_text` at module level.
+
+TD-1425 (batch 75) adds `check_ai_bill_sums`, the money check on an AI read of a TNB bill, with its
+OWN switch (``BILL_SUM_CHECK_ENABLED``, read like the lane switch but ON by default: only a real
+``False`` or the text '0' / 'false' / 'no' / 'off' turns it off, so a bad overwrite can be stopped
+by a setting without a code change). The photo reader itself does not read that switch.
 """
 from __future__ import annotations
 
@@ -85,6 +90,12 @@ def lane_on(name: str = PHOTO_SWITCH) -> bool:
     '1' / 'true' / 'yes' (review round 1: the text '0' / 'False' is OFF). Not added to
     settings/base.py: that file sits at its code-standards size ceiling. Review round 2 (L4): when
     Django settings are not configured (a hand-run script), the env var still decides."""
+    value = _switch_value(name)
+    return value is True or _switch_text_on('' if value is None else value)
+
+
+def _switch_value(name: str):
+    """The raw value of switch ``name``: the Django setting when one exists, else the env var, else None."""
     value = None
     try:
         from django.conf import settings
@@ -92,9 +103,7 @@ def lane_on(name: str = PHOTO_SWITCH) -> bool:
             value = getattr(settings, name, None)
     except Exception:
         value = None
-    if value is None:
-        value = os.environ.get(name, '')
-    return value is True or _switch_text_on(value)
+    return os.environ.get(name) if value is None else value
 
 
 def _label_at(lines: list, pattern: str, start: int = 0) -> int:
@@ -382,6 +391,8 @@ def parse_tnb_photo(text: str) -> Optional[dict]:
 #: The version of the check, stamped (``BILL_SUM_CHECK_KEY``) on an AI read it corrects.
 BILL_SUM_CHECK_VERSION = '1.0.0'
 BILL_SUM_CHECK_KEY = 'bill_sum_check'
+#: The check's off switch (review L2): ON unless set to a real False or '0' / 'false' / 'no' / 'off'.
+BILL_SUM_SWITCH = 'BILL_SUM_CHECK_ENABLED'
 _AI_MONEY_RE = re.compile(r'(-)?\s*(?:RM)?\s*(-)?\s*(\d[\d,]*)(?:\.(\d{1,2}))?', re.IGNORECASE)
 
 
@@ -400,6 +411,30 @@ def _blank(value) -> bool:
     return not str(value or '').strip()
 
 
+def bill_sum_check_on() -> bool:
+    """Is the AI-read money check switched on (`BILL_SUM_SWITCH`)? ON when the switch is unset or blank."""
+    value = _switch_value(BILL_SUM_SWITCH)
+    if isinstance(value, bool):
+        return value
+    return str(value or '').strip().lower() not in ('0', 'false', 'no', 'off')
+
+
+def _one_bill(lines: list) -> bool:
+    """Review M1: exactly one whole-line Tunggakan box and one whole-line Jumlah Bil box. Two bills
+    in one text could prove the OTHER bill's figures, so such a text proves nothing here."""
+    return all(sum(1 for ln in lines if re.match(r'^' + p + r'\.?$', ln, re.IGNORECASE)) == 1
+               for p in (r'tunggakan', r'jumlah\s+bil'))
+
+
+def _same_period(ai_period, lines: list) -> bool:
+    """Review M1: the AI read is of the proven bill: its billing period is blank, or names the same
+    two dates as the bill's own Tempoh Bil (`_billing_period`). Anything else → not the same bill."""
+    if _blank(ai_period):
+        return True
+    got, want = _PERIOD_RE.search(str(ai_period)), _PERIOD_RE.search(_billing_period(lines))
+    return bool(got and want) and got.groups() == want.groups()
+
+
 def check_ai_bill_sums(text: str, out: dict) -> dict:
     """``out`` (an AI read: fields / warnings / error) checked against the bill's proven summary.
     No proof (any step of `_proven_money` fails, no total included) or a read that agrees → ``out``
@@ -407,11 +442,15 @@ def check_ai_bill_sums(text: str, out: dict) -> dict:
     arrears (a swap) → amount = Caj Semasa, unpaid_balance = Tunggakan, as `parse_tnb_photo` writes
     them. Any other disagreement → each disagreeing figure set to the proven one; it is NOT blanked,
     because a blank amount re-asks the student for the bill (`bill_followups` 'amount_unreadable')
-    when the bill itself proves the figure. Outside a swap a blank is never filled. A changed read
-    gets a plain note and the stamp."""
+    when the bill itself proves the figure. Outside a swap a blank is never filled, except a blank
+    amount beside a corrected unpaid balance (review L3: else the student is asked again). A changed
+    read gets a plain note and the stamp. Review M1: a text with more than one summary box, or an AI
+    read whose billing period is not the proven bill's, is left as it is. Off by `BILL_SUM_SWITCH`."""
     fields = out.get('fields') if isinstance(out, dict) else None
-    proven = _proven_money(text) if isinstance(fields, dict) and not out.get('error') else None
-    if proven is None:
+    if not isinstance(fields, dict) or out.get('error') or not bill_sum_check_on():
+        return out
+    proven = _proven_money(text)
+    if proven is None or not _one_bill(proven[0]) or not _same_period(fields.get('billing_period'), proven[0]):
         return out
     arrears, charge = proven[1][0], proven[1][1]
     want = {'amount': ai_money_cents(charge), 'unpaid_balance': ai_money_cents(arrears)}
@@ -427,7 +466,7 @@ def check_ai_bill_sums(text: str, out: dict) -> dict:
         note = (f'The arrears had been read as the current charge. The bill\'s own summary adds up '
                 f'({shown}), so those figures are used.')
     else:
-        new, action = {k: proof[k] for k in wrong}, 'corrected'
+        new, action = {k: proof[k] for k in wrong + (['amount'] if _blank(got['amount']) else [])}, 'corrected'
         note = (f'This read did not match the bill\'s own summary, which adds up ({shown}), so the '
                 'summary\'s figures are used.')
     stamp = {'version': BILL_SUM_CHECK_VERSION, 'action': action, 'changed': sorted(new)}

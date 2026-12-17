@@ -8,7 +8,7 @@ set to the proven ones. Synthetic text and reads only; every AI call is mocked.
 from types import SimpleNamespace
 from unittest import mock
 
-from django.test import SimpleTestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 
 from apps.scholarship import vision
 from apps.scholarship.doc_parse import parse_by_labels
@@ -179,6 +179,73 @@ class TestTheCheckOnTheAiRead(SimpleTestCase):
         self.assertEqual(out['fields']['amount'], 'RM190.40')
 
 
+def _figures(out):
+    return out['fields']['amount'], out['fields']['unpaid_balance']
+
+
+# An OLDER bill printed before the newer one in the same text (review M1): a different period and box.
+_OLDER = (_BILL.replace('RM 190.40', 'RM 100.00').replace('RM 48.21', 'RM 50.00').replace('RM -0.01', 'RM 0.00')
+          .replace('RM 238.60', 'RM 150.00').replace('Caj Semasa\n48.21', 'Caj Semasa\n50.00')
+          .replace('04.04.2026 - 03.05.2026', '04.03.2026 - 03.04.2026').replace('05 Mei 2026', '05 Apr 2026'))
+
+
+class TestRoundTwo(SimpleTestCase):
+    """rev75 round 1: one bill only, the same period, an off switch, a blank amount filled, sign and shape cases."""
+
+    def test_two_bills_in_one_text_prove_nothing(self):
+        self.assertIsNotNone(_proven_money(_OLDER + _BILL))       # the first box alone would pass
+        for answer in (_ai('RM48.21', 'RM190.40'), _ai('RM190.40')):
+            with self.subTest(answer=answer['amount']):
+                out = _read(_OLDER + _BILL, answer)
+                self.assertNotIn(BILL_SUM_CHECK_KEY, out)
+                self.assertEqual(out['fields']['amount'], answer['amount'])
+        out = _read(_BILL + 'Jumlah Bil\nRM 10.00\n', _ai('RM190.40'))   # a second Jumlah Bil box too
+        self.assertEqual(out['fields']['amount'], 'RM190.40')
+
+    def test_a_read_of_another_period_is_left_alone(self):
+        for period in ('04.03.2026 - 03.04.2026', 'April 2026', '04/04/2026 - 03/05/2026'):
+            with self.subTest(period=period):
+                out = _read(_BILL, {**_ai('RM190.40'), 'billing_period': period})
+                self.assertNotIn(BILL_SUM_CHECK_KEY, out)
+                self.assertEqual(out['fields']['amount'], 'RM190.40')
+        for period in ('', '04.04.2026 03.05.2026', '04.04.2026-03.05.2026'):
+            with self.subTest(period=period):
+                out = _read(_BILL, {**_ai('RM190.40'), 'billing_period': period})
+                self.assertEqual(out['fields']['amount'], 'RM48.21')
+
+    def test_the_off_switch(self):
+        from apps.scholarship.doc_parse_tnb import bill_sum_check_on
+        for value, on in ((False, False), ('0', False), ('off', False), (' False ', False), ('no', False),
+                          (True, True), ('1', True), ('', True), (None, True)):
+            with self.subTest(value=value), override_settings(BILL_SUM_CHECK_ENABLED=value):
+                self.assertEqual(bill_sum_check_on(), on)
+                self.assertEqual(_read(_BILL, _ai('RM190.40'))['fields']['amount'], 'RM48.21' if on else 'RM190.40')
+
+    def test_a_blank_amount_is_filled_when_the_unpaid_balance_is_corrected(self):
+        out = _read(_BILL, _ai('', 'RM12.00'))
+        self.assertEqual(_figures(out), ('RM48.21', 'RM190.40'))
+        self.assertEqual(out[BILL_SUM_CHECK_KEY]['changed'], ['amount', 'unpaid_balance'])
+
+    def test_credit_arrears(self):
+        credit = _BILL.replace('RM 190.40', 'RM -20.00').replace('RM 238.60', 'RM 28.20')
+        self.assertEqual(_proven_money(credit)[1][:2], ('-20.00', '48.21'))
+        self.assertNotIn(BILL_SUM_CHECK_KEY, _read(credit, _ai('RM48.21', 'RM-20.00')))
+        self.assertEqual(_figures(_read(credit, _ai('RM48.21', 'RM20.00'))), ('RM48.21', 'RM-20.00'))
+        self.assertEqual(_figures(_read(credit, _ai('RM28.20'))), ('RM48.21', ''))
+
+    def test_zero_arrears(self):
+        zero = _BILL.replace('RM 190.40', 'RM 0.00').replace('RM 238.60', 'RM 48.20')
+        self.assertNotIn(BILL_SUM_CHECK_KEY, _read(zero, _ai('RM48.21', 'RM0.00')))
+        self.assertNotIn(BILL_SUM_CHECK_KEY, _read(zero, _ai('RM48.21', '')))
+        out = _read(zero, _ai('RM0.00'))
+        self.assertEqual((_figures(out), out[BILL_SUM_CHECK_KEY]['action']), (('RM48.21', 'RM0.00'), 'swapped'))
+
+    def test_the_total_printed_before_its_label(self):
+        shape = _BILL.replace('RM -0.01\nJumlah Bil\nRM 238.60\n', 'RM -0.01\nRM 238.60\nJumlah Bil\n')
+        self.assertEqual(_proven_money(shape)[1][:2], ('190.40', '48.21'))
+        self.assertEqual(_figures(_read(shape, _ai('RM190.40'))), ('RM48.21', 'RM190.40'))
+
+
 class TestTheStampIsKept(SimpleTestCase):
     @_ON
     def test_the_labelled_read_carries_the_stamp_and_the_record_keeps_it(self):
@@ -190,6 +257,27 @@ class TestTheStampIsKept(SimpleTestCase):
         self.assertEqual(ex['capture'], 'ai')
         self.assertEqual(ex['fields']['amount'], 'RM48.21')
         self.assertEqual(ex[BILL_SUM_CHECK_KEY]['action'], 'swapped')
+
+
+class TestTheStampIsOfficerOnly(TestCase):
+    """Review M2: the stamp is a machine record for the officer; the student's payload never carries it."""
+
+    def test_the_student_payload_drops_the_stamp(self):
+        from django.utils import timezone
+
+        from apps.scholarship.models import ApplicantDocument
+        from apps.scholarship.serializers import ApplicantDocumentSerializer
+        from apps.scholarship.sgd_conversion import AdminApplicantDocumentSerializer
+        from apps.scholarship.tests.factories import make_application
+        app = make_application('shortlisted')
+        stamp = {'version': BILL_SUM_CHECK_VERSION, 'action': 'swapped', 'changed': ['amount', 'unpaid_balance']}
+        doc = ApplicantDocument.objects.create(
+            application=app, doc_type='electricity_bill', vision_run_at=timezone.now(),
+            storage_path=f'{app.id}/electricity_bill/x',
+            vision_fields={'fields': {'amount': 'RM48.21', 'unpaid_balance': 'RM190.40'}, 'warnings': [],
+                           'error': '', BILL_SUM_CHECK_KEY: stamp})
+        self.assertNotIn(BILL_SUM_CHECK_KEY, ApplicantDocumentSerializer(doc).data['vision_fields'])
+        self.assertEqual(AdminApplicantDocumentSerializer(doc).data['vision_fields'][BILL_SUM_CHECK_KEY], stamp)
 
 
 # ── downstream: the officer's utility figures read the corrected bill ────────────────────────────
