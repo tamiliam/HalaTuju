@@ -14,7 +14,7 @@ Every plan has a unique 3-letter code. Sprint IDs are `CODE-NN` (see the Sprint 
 | MPA | `docs/plans/2026-07-28-multi-programme-applications-roadmap.md` | parked (trigger: a second organisation is onboarded; re-ask TD-353, owner 6 Oct 2026; MPA-01 done) |
 | OTS | `docs/plans/2026-10-07-org-timing-settings-roadmap.md` | open (OTS-01 done; OTS-02 merged with the TD-226 / TD-084 drop, one joint change after v3.2.0; owner runs 2 SQL steps) |
 | OFR | `docs/plans/2026-11-01-offer-letter-exact-read-roadmap.md` | open (OFR-01 to OFR-06 done; OFR-07a and OFR-07b planned, TD-1248 first; OFR-08 a small change; branch offer-read-s1-rebased discarded, not deleted) |
-| APX | `docs/plans/2026-11-14-applicants-export-roadmap.md` | open (planned; build from the 14 Dec 49-column file, private Download link; after v3.2.0 and the contract and lifecycle work) |
+| APX | `docs/plans/2026-11-14-applicants-export-roadmap.md` | open (planned; new key `students.export` with courses migration 0109; background build, private Download link, audit alert; Opus builds the permission part; about 16 to 20 files; build from the 14 Dec 49-column file; after v3.2.0 and the contract and lifecycle work) |
 | LRN | `docs/plans/2026-11-18-learning-loop-roadmap.md` | open (LRN-01 to LRN-07 done; LRN-08 standing cycle; LRN-00 replay lens parked until 40+ cases; only the LL2b phone check open) |
 | AID | `docs/plans/2026-12-05-ai-door-roadmap.md` | parked (bake-off first, eval-only, needs owner yes to spend; TD-1250 for the January price) |
 | AUD | `docs/plans/2026-12-14-audit-fix-sprints.md` | active |

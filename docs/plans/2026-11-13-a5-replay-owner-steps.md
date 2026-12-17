@@ -1,5 +1,9 @@
 # A5 replay: the owner's steps (written in R1, run in R3)
 
+> **Header note (17 Dec 2026).** The A5 old-versus-new report was dropped by the owner on 17 Dec 2026 (never run; `band_shift_report` is the band-move check for each change).
+> This file is now the owner runbook for LRN-00 (the replay lens on real data).
+> LRN-00 is parked until 40+ decided cases exist on one engine version; then do steps 1 to 4c and the score run inside one 7-day role window, followed by step 6. Steps 5 counts and full runs and step 7 (old-versus-new) are not used.
+
 Written by the lead in sprint R1. **Nothing here has been run.** Each step needs a fresh yes from the
 owner at the time (design section 6). Every `gcloud` command carries `--account` and `--project`; none
 changes the gcloud config; none uses `--set-env-vars`.
@@ -477,8 +481,7 @@ end, and every live query on the table then queues behind the waiting `ALTER`: t
 job's own timeouts do not prevent this: `SET LOCAL lock_timeout` (5s) only stops the JOB waiting on a
 lock, and `SET LOCAL idle_in_transaction_session_timeout` (12 minutes for the parent, 2 minutes for each
 child) only ends a transaction left idle. The parent reads no table while it waits for the children to
-join, counts the cases only after they have joined, then ends its transaction at once. The deploy-side
-fix (the migrate step sets its own `lock_timeout`, so an `ALTER` fails fast) is TD-669.
+join, counts the cases only after they have joined, then ends its transaction at once. TD-669 (the migrate step setting its own `lock_timeout`) is closed since 14 Dec 2026, because deploy triggers do not run migrate (it is applied by hand, MIGRATE-FIRST). So the real danger during a run is a hand migration or a Supabase dashboard `ALTER`, not a plain deploy. The same danger applies to any long read such as `band_shift_report`.
 
 The `^@^` prefix tells gcloud to split the arguments on `@`, because the months contain a comma.
 `<INSTANT>` is the snapshot time with a timezone, for example `2026-11-20T18:00:00+08:00`.

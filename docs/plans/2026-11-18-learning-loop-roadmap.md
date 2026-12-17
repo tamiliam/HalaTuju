@@ -6,7 +6,7 @@ Plan code `LRN` (see `docs/plans/plan-codes.md`). IDs are permanent; the old nam
 
 | ID | Goal | Status | Commit |
 |---|---|---|---|
-| LRN-00 | Owner steps (LL6 bucket and key, five phone checks) | open (owner) |  |
+| LRN-00 | Owner steps (LL6 bucket and key, proof run; the LL2b phone check) | PARKED until 40+ decided cases exist on one engine version (owner, 17 Dec 2026); only the LL2b phone check is open |  |
 | LRN-01 | LL1 scoreboard | done | live 21 Nov 2026 |
 | LRN-02 | LL2 one clear question on green to fail | done | live 21 Nov 2026 |
 | LRN-03 | LL2b human check inside QC | done | live 21 Nov 2026 |
@@ -14,11 +14,13 @@ Plan code `LRN` (see `docs/plans/plan-codes.md`). IDs are permanent; the old nam
 | LRN-05 | LL4 record what fed each decision | done | live 21 Nov 2026 |
 | LRN-06 | LL5 replay | done | a2036dd51 |
 | LRN-07 | LL6 exam-file bucket | done (built and live; real-bucket run waits on LRN-00) | ee2d58f7b |
-| LRN-08 | LL7 close the gap, a standing cycle | running (round 3 waits for 50 decided cases) |  |
+| LRN-08 | LL7 close the gap, a standing cycle | standing; rounds 1 to 3 done (27 Nov, hand counts, no rule change); round 4 waits for 40+ decided cases on ONE engine version (counted by version, not by date) |  |
 
 Old name -> new ID: LL1 -> LRN-01; LL2 -> LRN-02; LL2b -> LRN-03; LL3 -> LRN-04; LL4 -> LRN-05; LL5 -> LRN-06; LL6 -> LRN-07; LL7 -> LRN-08; Owner steps -> LRN-00.
 
-Status (26 Nov 2026): APPROVED by the owner on 2026-11-18. LL1, LL2, LL2b, LL3 and LL4 are LIVE (21 Nov). LL5 is DONE and LIVE (25 Nov, 16:00 batch). Two sprints were added on 25 Nov: LL6 (exam-file bucket) and LL7 (close the gap). LL6 is LIVE (26 Nov 2026, main ee2d58f7b) and closed as a build; it has NOT yet run against a real bucket (the bucket does not exist yet; the owner steps 2b, 4b and 4c are open). LL7 rounds 1 and 2 are done, with no rule change; its routine is approved (26 Nov). The owner sets the start date of each sprint.
+Status (17 Dec 2026, owner rulings): LRN-01 to LRN-07 are DONE and live (the build is finished). LRN-08 is a standing cycle; round 4 is gated by a count of cases on one engine version, not by date. LRN-00 (the replay lens on real data) is PARKED until 40+ such cases exist; it is built and costs nothing parked. Of the five old phone checks only LL2b (the QC "Facts in doubt" block) stays open; LL1 and the withdraw card have been in daily use, LL2 was replaced by F3 (22-23 Nov), and LL4 is a data check (the column exists and writes). TD-704 (the old `read_wrong` mapping) is a small change.
+
+Earlier status (26 Nov 2026): APPROVED by the owner on 2026-11-18. LL1, LL2, LL2b, LL3 and LL4 are LIVE (21 Nov). LL5 is DONE and LIVE (25 Nov, 16:00 batch). Two sprints were added on 25 Nov: LL6 (exam-file bucket) and LL7 (close the gap). LL6 is LIVE (26 Nov 2026, main ee2d58f7b) and closed as a build; it has NOT yet run against a real bucket (the bucket does not exist yet; the owner steps 2b, 4b and 4c are open). LL7 rounds 1 and 2 are done, with no rule change; its routine is approved (26 Nov). The owner sets the start date of each sprint.
 
 Updated 2026-11-18 (same day, two owner ideas, owner chose option A):
 1. Humans make mistakes too. The tap means "is this fact true for the student?" (owner ruling A). The words on the box change (LL2). A second person checks a small list (new sprint LL2b).
@@ -100,7 +102,7 @@ LL3 ──► LL4 ──► LL5 ◄── A5 replay harness (sprints R1, R2 — 
 **Built.** LL1, LL2, LL2b, LL3 and LL4 are built and reviewed. They were saved to `main` on 2026-11-19
 (landing order: the Requests work, then the OCR-first work, then this stack). Nothing is published.
 Before a publish the owner applies migration `0218_application_verdict_context` by hand and does the phone checks.
-**Left (as of 19 Nov).** LL5 only; it starts when LL4 is live. Update 25 Nov: LL1-LL4 live since 21 Nov; LL5 live 25 Nov; left are LL6 and LL7 (and the five owner phone checks).
+**Left (as of 19 Nov).** LL5 only; it starts when LL4 is live. Update 25 Nov: LL1-LL4 live since 21 Nov; LL5 live 25 Nov; LL6 live 26 Nov. Update 17 Dec: all built; what is left is the standing LRN-08 cycle, the parked LRN-00 owner steps and the one LL2b phone check.
 
 **Who owns what (owner ruling 2026-11-19).**
 - The **HalaTuju lead session** owns the A5 replay: branch `a5` (R1 + R2, built 13-14 Nov) and the R3 run.
@@ -108,7 +110,7 @@ Before a publish the owner applies migration `0218_application_verdict_context` 
 
 **Order of work.**
 1. DONE 2026-11-19: the stack was brought up to date with `main` and saved to `main` (not published).
-2. Owner applies the migration 0218 SQL by hand, does the five phone checks (LL1, LL2, LL2b, LL4, and the withdraw card on the case page), then says "publish".
+2. Owner applies the migration 0218 SQL by hand, does the phone checks, then says "publish". (Done in November. 17 Dec: only the LL2b phone check is still open; see Owner steps below.)
    The publish goes in a release slot **outside** the A5 replay window (rule: no deploy during the replay).
    The learning-loop session sends the commit list to the HalaTuju lead before the publish.
 3. The HalaTuju lead (its plan, 2026-11-19): bring `a5` up to date with `main` and land R1 + R2 on `main` **before** the run;
@@ -125,6 +127,7 @@ After migration 0218 the application table has one new column (`ai_verdict_conte
 
 **Aligned with the OCR session (2026-11-19, on the owner's word).** The OCR session leads `docs/plans/ocr-first-roadmap.md`. Its open branch is `ocr-visible`: a PDF with an invisible text layer is read from the visible page (Cloud Vision), not from its hidden text.
 - **Objectives fit.** The OCR work makes the reader better. This stack measures it: LL3 and LL4 record which model version each verdict saw; the LL2 reason `read_wrong` and the LL2b QC disagreement are the **one** human feed for "the reader was wrong". The OCR session builds no feedback store of its own. LL5 will report the feed per model version.
+- **Superseded (17 Dec 2026).** The `read_wrong` feed is gone since F3 (30f3037b2, 22 Nov): the reason codes are now `proof_missing`, `document_false`, `documents_differ`, `interview_differs`, `other`, and the four old LL2 codes are stored as `other` (`OLD_CODES_READ_AS_OTHER`, TD-704). What is left of the reader feed is the LL2b QC disagreement, with `documents_differ` as a weak proxy (it says the papers disagree, not that the reader erred). Do not read any OCR claim from `read_wrong`; LRN-08 uses bands, facts and doubt codes, not reasons. Old rows coded under LL2 are all `other`.
 - **Overlap, measured with git.** Only `CHANGELOG.md` is changed by both. No shared code file. No migration clash (`ocr-visible` has none; the LL migration stays here, renumbered 0218 after the requests work landed on main).
 - **The one real link is the LL3 guard.** `ocr-visible` moves genuineness `MODEL_VERSION` 1.29.0 to 1.31.0 and `OFFER_READER_VERSION` 2.6.0 to 2.7.0, and edits helper files that other models' digests may follow (`pdf_pages.py`, `spm_cert_parse.py`, `vision/ocr.py`, `vision/field_extraction.py`). Whoever lands on `main` second runs `test_model_versions.py` and `test_model_digest.py`, and for each model the guard names, bumps the version and its `model_versions/<model>.json` entry. Never re-seed a digest without a version bump.
 - **Answers do change on their side, for a narrow set** (new reads of invisible-layer PDFs; no automatic backfill). LL4 needs no change: the version bump is the marker. The OCR session tells the HalaTuju lead for the replay catalogue.
@@ -219,7 +222,7 @@ Scope growth: planned as one lens, about 10 files. It took three phases (A, B, C
 - **Result files** `human_lens.json` and `coach_grade.json` skip the scrubber; allow-lists guard them in the child (before writing) and in the parent (when reading).
 - **One answer of truth** for the exam score: the QC-checked answer (a Fail the QC overturned counts as a Pass; count in `qc_turned_to_pass`). The plan said two scores. The coach grade keeps the reviewer's stored answer. The owner's "second answer" tap idea (decision 1) is PARKED (25 Nov: "We park it for now. Let AI anticipate Evaluator assessments.").
 - **No QC activity count** in the report (the plan's `qc_decision` meta count was not built). LL2b's screen numbers still undercount sent-back cases (TD-681).
-- **`read_wrong` is an old code.** No longer offered; a request that still sends it is saved as Other for one release (removal: TD-704).
+- **`read_wrong` is an old code.** No longer offered; a request that still sends it is saved as Other (removal: TD-704, now a small change, about 3 files, no money, auth or PII).
 - **Nothing runs the lens on a timetable.** It runs only when the owner starts the job.
 - **Acceptance "the owner runs the job once"** is NOT done; it needs the owner's yes and now sits after LL6 (the proof run).
 - Model files: any change needs a version bump (LL3 guard).
@@ -281,7 +284,9 @@ Scope growth: planned as one lens, about 10 files. It took three phases (A, B, C
 
 **Round 3 (27 Nov 2026). Hand counts, no rule change.** The replay job does not exist yet (none of the replay owner steps is done), so the owner chose hand counts. The hand method matched the live AI prediction card exactly on all 223 decided cases. On the 50 clean cases (decided from 19 Nov 2026): 200 facts, 248 of 400 points, 62%; the group sizes add up. Groups by points lost: "Probable, reviewer passed" 31 facts, 31 lost (Academic 17, Income 14; top doubt codes `str_not_current` 10, `income_declared_probable` 5, `academic_grade_uncertain` 5); "Certain, reviewer failed" 7 facts, 84 lost (too small); "Unsure, reviewer passed" 8 facts, 16 lost (too small). Round 2's group ("Rule not met, reviewer passed") has no clean facts: it came only from the old answers. Owner decision (27 Nov 2026): stop round 3 here, with no cause hunt, because much other work runs at the same time. Result: no rule change.
 
-**Next step.** Round 4, when the owner asks (more clean cases, or after the first lens run). Hand counts until the replay job exists.
+**Gate for round 4 (owner and review, 17 Dec 2026).** Round 4 runs once, together with INC-15's LL7 part, when there are 40+ decided cases whose stored context carries ONE verdict-engine version: the one live after INC-09/10 and the CK2 band change. Count by version (the LRN-04 register, `verdict_context.py`), not by date. "Clean" used to mean only "decided after the 19 Nov wording fix"; since then the Income band moved (request #90, engine 2026-12-13.1, live 14 Dec; Check 1 is now "minimum, one earner clears"), and INC-09/10 and CK2 will move it again, so 40 cases mixed across versions are not one test. Never score old snapshots with today's band (round 2, cause c, is the same trap). A reviewer reason must not become an income route.
+
+**Next step.** Round 4 when the gate above is met. Hand counts until the replay job exists (LRN-00 is parked).
 
 **Routine (approved by the owner on 26 Nov 2026).** Two parts:
 - The workflow `Settings/_workflows/halatuju-close-the-gap.md` (in the workspace repo, not in this repo). It fixes the method of a round: count the clean cases, the score run, the 3 largest error groups, the owner's pick, one reader for the cause, a second reader for the sums, the "does it pay" test, the close.
@@ -314,8 +319,9 @@ Every agent call names its model. The lead stays thin. One phase for each build 
 6. LL4: apply one migration by hand. Say yes to the publish.
 7. LL5: DONE and live (25 Nov). Its first run on real data waits for the LL6 owner steps (LL6 is live since 26 Nov; not yet run against a real bucket).
 8. LL6: make the derived key by hand once (step 2b); make the bucket and the access grant (step 4b); say yes to the proof run at an agreed time (step 4c).
-9. LL7: rounds 1 and 2 are done. The routine is approved (26 Nov 2026). Round 3 waits for 50 decided cases from 19 Nov 2026 onward (32 on 25 Nov; 42 on 26 Nov); then pick one of the 3 error groups.
-10. Still owed: five phone checks (LL1, LL2, LL2b, LL4, withdraw card).
+9. LL7: rounds 1 to 3 are done (round 3 on 27 Nov, hand counts, no rule change). The routine is approved (26 Nov 2026). Round 4 waits for 40+ decided cases on one engine version (see the gate above); then pick one of the 3 error groups.
+10. Still owed (17 Dec 2026): ONE phone check, LL2b (the QC "Facts in doubt" block). Closed without a check: LL1 and the withdraw card (in daily use for four weeks; used in the 13-14 Dec phone checks), LL2 (superseded by F3), LL4 (a data check: the column exists and writes).
+11. LRN-00 (key, bucket, proof run) is parked until 40+ cases; the runbook is `2026-11-13-a5-replay-owner-steps.md`.
 
 ## Not in this plan
 

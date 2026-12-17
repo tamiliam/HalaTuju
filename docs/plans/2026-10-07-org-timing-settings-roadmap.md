@@ -7,7 +7,7 @@ Plan code `OTS` (see `docs/plans/plan-codes.md`). IDs are permanent; the old nam
 | ID | Goal | Status | Commit |
 |---|---|---|---|
 | OTS-01 | Sprint 1 the timings move to the organisation | done | b6b90440 to 5fd333e6 |
-| OTS-02 | Sprint 2 retire the old homes | open (waits on its trigger) |  |
+| OTS-02 | Sprint 2 retire the old homes | open; merged with the TD-226 / TD-084 column drop into ONE joint change, after v3.2.0 (owner, 17 Dec 2026) |  |
 
 Old name -> new ID: Sprint 1 -> OTS-01; Sprint 2 -> OTS-02.
 
@@ -215,14 +215,27 @@ and a Sabah test submission scheduled 60 (or 55) minutes out.
 **No migration. No new table.** UI: rows on an existing registry-driven tab using the existing row
 component, so no new layout — the owner may still ask for a Stitch look first.
 
-### OTS-02 [Sprint 2] — retire the old homes (low)
+### OTS-02 [Sprint 2] — retire the old homes, joint with the TD-226 / TD-084 drop (low)
 
-**Goal:** remove the three intake-round timing columns (and the dead `fail_email_delay_days`).
+**Owner rulings (17 Dec 2026, station session):** one joint drop, after v3.2.0; the owner runs the two SQL steps (STEP 1 before the push, STEP 2 after the deploy); `db_default` first, then a state-only removal, like migration 0211.
 
-**Scope (≈8 files):** destructive migration under expand-contract (deploy first, then `DROP` via
-Supabase MCP), model fields, `seed_b40_2026_cohort.py`, the tests that set them.
+**Goal:** remove the four dead intake-round timing columns on `scholarship_cohorts` (`success_delay_hours`, `decline_delay_hours`, `query_response_sla_days`, `fail_email_delay_days`) together with the three columns left over from migration 0211 (TD-226: `bucket_b_margin`; TD-084: `earner_work_status` and `household_other_earners` on applications). One change, one image, one owner SQL session, one pre-check. `funding_envelope` is KEPT (owner ruling, 11 Nov). Not a standalone sprint: it rides with the retired-columns drop after v3.2.0.
 
-**Trigger:** one week after Sprint 1 is live with no timing incident.
+**Why a plain removal is not enough.** The four columns are NOT NULL with a Python-side default only (`models/programmes.py`; migrations 0001, 0008, 0030, 0046). If the fields simply leave the model, the new image's INSERTs omit them and a new cohort row fails on the NOT NULL column; the old image still SELECTs them. So follow migration 0211 (`SeparateDatabaseAndState`).
+
+**STEP 1 (the build, then the owner runs the SQL BEFORE the push).**
+- Migration: `db_default` on the four NOT NULL columns (48, 48, 5, 3), and the fields leave the model state only. Nothing is dropped, so the old image stays a rollback target. Take the next free scholarship migration number on the day (the last on this branch is 0229 at 17 Dec; contract and mentoring plans also add scholarship migrations, so whichever lands second renumbers).
+- Owner STEP 1 SQL, copied from the migration docstring as 0211 did: a read-only pre-check (counts of distinct values, no names), then `ALTER TABLE scholarship_cohorts ALTER COLUMN ... SET DEFAULT ...` for the four columns, plus the `django_migrations` ledger row, in one transaction. The Supabase MCP write is blocked and `DROP *` is denied to agents, so the OWNER runs it in the Supabase SQL Editor and the agent writes the exact SQL.
+- Remove the fields from the model; update `seed_b40_2026_cohort.py` (its print), the comments in `org_config_registry.py`, `queries_sla.py` and `send_query_reminders.py`, and the four test files that set the columns (`test_decision_emails.py` sets one and admits it is ignored). Check `fields` / `exclude` on the cohort admin form on the day. Never edit old migrations.
+- Rewrite `test_a317_retired_columns.py` in the same change: it asserts the three TD-226 / TD-084 columns still exist (0211 note) and will fail otherwise. New tests prove the model lacks all seven fields and that a cohort can still be created.
+
+**STEP 2 (after the new image serves all traffic, one release slot later, on the owner's yes).** Owner runs `ALTER TABLE scholarship_cohorts DROP COLUMN IF EXISTS` for the four columns, and `DROP COLUMN IF EXISTS` for the TD-226 and TD-084 columns on their tables (no CASCADE), plus the ledger row for the STEP 2 migration (a state no-op migration whose RunSQL uses `IF EXISTS`, so fresh databases match). A backup first only if the pre-check shows non-default values; the live timings already sit in the organisation settings (OTS-01).
+
+**Done when.** STEP 2 is applied; TD-226, TD-084 and OTS-02 are closed together.
+
+**Size and model.** About 10 files (migration, model, seed command, comments, four test files, `test_a317_retired_columns.py`). One Sonnet build and a fresh Sonnet review (no money, auth or identity). A Haiku helper first lists the production values of the four columns (counts only) and re-checks that nothing reads them (`git grep` is not proof alone).
+
+**Laptop plans, notes not owner questions.** The contract plan lists "deadline days" among contract config: keep it on the organisation (`sign_accept_deadline_days`, ruling of 7 Oct), not per gift. The mentoring plan's 60-day rhythm is a staff setting and its own design; a new cohort column is not forbidden, and this change drops only the columns named above.
 
 ## Out of scope
 

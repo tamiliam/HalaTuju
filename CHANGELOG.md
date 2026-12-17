@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### docs: owner rulings on the old-plan sweep applied (2026-12-17, docs only)
 
 - Plan files, plan-codes.md, decisions.md and technical-debt.md (TD-1250 to TD-1255) updated for the owner's 18 rulings of 17 Dec 2026; TD-1005 marked fixed in code; OCR plan archived.
+- LRN, RPL, OTS and APX plans updated (17 Dec 2026): LRN-01 to 07 done, round 4 gated by engine version, LRN-00 parked; RPL is the LRN-00 runbook (A5 report dropped); OTS-02 joint with the TD-226 / TD-084 drop; APX rebuilt around key `students.export`, a background build and a private Download link.
 
 ### fix: an old case's held pension counts as income (2026-12-16, branch fix/td-1174-pension-income, not live; api)
 
