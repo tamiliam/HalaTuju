@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Batch 82 (2026-12-17, branch td/batch-82, not live; api)
+
+- fix: TD-1455 a token with the real sign-in key id but a different alg header (for example RS256 against the EC key) gave a 500 to any anonymous caller; it is now refused with 401. The key decides the algorithm: the header must match the key and the ES256/RS256 allowlist. A key endpoint answer with an oct key with no "k", an alg that is not a string, or JSON nested too deep now gives the retryable 503, not a 500; key-client log lines are capped. Tests in `apps/courses/tests/test_auth.py`.
+
 ### Batch 79 (2026-12-17, branch td/batch-79, not live; api)
 
 - fix: TD-1441 a broken answer from the sign-in key endpoint (a 200 that is not JSON, a connection reset mid-read, a body that is not an object, an empty key set, no usable signing key, or an unknown key id whose refetch fails) now answers the retryable 503 `auth_unavailable` instead of a 500 or a 401; the token is still never accepted, and a malformed token, a bad signature or an unknown key id against a good key set stay 401. The 503 answers carry `Retry-After: 5`. Tests in `apps/courses/tests/test_auth.py`.

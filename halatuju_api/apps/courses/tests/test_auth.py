@@ -500,3 +500,55 @@ class TestRealKeyClientMiddleware(TestCase):
         with patch.object(supabase_auth, '_jwks_client', None), \
                 self.settings(SUPABASE_URL='https://x.supabase.co'):
             self.assertIsInstance(supabase_auth._get_jwks_client(), supabase_auth._SignInKeyClient)
+
+
+def _rsa_token(kid='good-kid', alg='RS256'):
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    return jwt.encode({'sub': TEST_USER_ID, 'aud': 'authenticated', 'role': 'authenticated'},
+                      key, algorithm=alg, headers={'kid': kid})
+
+
+@override_settings(ROOT_URLCONF='halatuju.urls')
+class TestCraftedAlgTokenIsRefused(TestCase):
+    """TD-1455: a token whose alg does not match its key is a 401, never a 500 and never accepted."""
+
+    _GOOD_SET = {'keys': [_jwk('good-kid')]}
+
+    def _get(self, token, *answers):
+        return TestBrokenKeyEndpointIsAnOutage._get(self, token, *answers)
+
+    def test_rs256_header_with_the_ec_kid_answers_401(self):
+        response, _ = self._get(_rsa_token(), (200, self._GOOD_SET))
+        self.assertEqual(response.status_code, 401)
+
+    def test_other_asymmetric_alg_with_the_ec_kid_answers_401(self):
+        response, _ = self._get(_rsa_token(alg='PS256'), (200, self._GOOD_SET))
+        self.assertEqual(response.status_code, 401)
+
+    def test_alg_mismatch_never_accepts_the_token(self):
+        seen = TestRealKeyClientMiddleware._run(self, _rsa_token(), (200, self._GOOD_SET))
+        self.assertEqual(seen, {'u': None, 'c': False, 'f': False})
+
+    def test_real_es256_token_still_accepted(self):
+        seen = TestRealKeyClientMiddleware._run(self, _es256_token(), (200, self._GOOD_SET))
+        self.assertEqual(seen, {'u': TEST_USER_ID, 'c': True, 'f': False})
+
+    def test_unknown_kid_still_401(self):
+        response, _ = self._get(_es256_token('made-up-kid'), (200, self._GOOD_SET))
+        self.assertEqual(response.status_code, 401)
+
+    def test_key_endpoint_faults_answer_503(self):
+        # An oct key with no "k" (KeyError), an alg that is a list (TypeError) and deeply nested
+        # JSON (RecursionError) are broken key-endpoint answers: a retryable 503, never a 500.
+        for body in ({'keys': [{'kty': 'oct', 'kid': 'good-kid'}]},
+                     {'keys': [{'kty': 'EC', 'alg': ['ES256'], 'kid': 'good-kid'}]},
+                     b'[' * 100000 + b']' * 100000):
+            with self.subTest(body=str(body)[:40]):
+                self.assertEqual(self._get(_es256_token(), (200, body))[0].status_code, 503)
+
+    def test_unusable_answer_log_line_is_capped(self):
+        from halatuju.middleware.supabase_auth import _brief_error
+        line = _brief_error(ValueError('x' * 10000))
+        self.assertTrue(line.startswith('ValueError: '))
+        self.assertLessEqual(len(line), 260)

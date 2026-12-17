@@ -43,14 +43,40 @@ class AuthUnavailable(APIException):
     wait = AUTH_RETRY_AFTER_SECONDS
 
 
+#: The only asymmetric algorithms a sign-in token may use. The key named by the token's `kid`
+#: must itself be one of these AND match the token's `alg` header, or the token is refused (TD-1455).
+ASYMMETRIC_ALGORITHMS = ('ES256', 'RS256')
+
+#: Most characters of an exception message that go into a log line (TD-1455).
+_LOG_MESSAGE_CAP = 200
+
+
+def _brief_error(e):
+    """`TypeName: message`, the message cut to `_LOG_MESSAGE_CAP` characters (TD-1455).
+
+    A key-endpoint body can be huge (and not UTF-8); PyJWT puts the whole key data in some
+    messages. Never pass a token in here.
+    """
+    message = str(e)
+    if len(message) > _LOG_MESSAGE_CAP:
+        message = message[:_LOG_MESSAGE_CAP] + '...'
+    return f'{type(e).__name__}: {message!r}'
+
+
 class _SignInKeyClient(PyJWKClient):
-    """PyJWKClient that reports EVERY broken key-endpoint answer as an outage (TD-1441).
+    """PyJWKClient that reports these broken key-endpoint answers as an outage (TD-1441, TD-1455).
 
     PyJWT 2.15 only turns URLError, TimeoutError and HTTPException into
-    `PyJWKClientConnectionError`. A 200 that is not JSON (ValueError), a connection reset while
-    reading the body (OSError), a body that is not an object, or a key set with no usable signing
-    key escaped as a 500 or read as a bad token (401). Here they all become
-    `PyJWKClientConnectionError`, which the middleware answers with a retryable 503.
+    `PyJWKClientConnectionError`. These escaped as a 500 or read as a bad token (401):
+    - a 200 that is not JSON (ValueError, includes a body that is not UTF-8);
+    - a connection reset while reading the body (OSError);
+    - JSON nested too deeply to parse (RecursionError);
+    - a body that is not an object (PyJWKClientError);
+    - a key set with no usable signing key (PyJWKSetError);
+    - a key PyJWT cannot build, such as an oct key with no "k" (KeyError) or an alg that is
+      not a string (TypeError).
+    Here each becomes `PyJWKClientConnectionError`, which the middleware answers with a
+    retryable 503. Any other exception is not caught here.
 
     ⚠ SCOPED TO `get_signing_keys`, WHICH NEVER SEES THE TOKEN. It only fetches and reads the key
     set, so nothing raised here can be a malformed token (that stays 401, from the token's own
@@ -64,9 +90,33 @@ class _SignInKeyClient(PyJWKClient):
             return super().get_signing_keys(refresh)
         except jwt.PyJWKClientConnectionError:
             raise
-        except (jwt.PyJWKClientError, jwt.PyJWKSetError, ValueError, OSError) as e:
+        except (jwt.PyJWKClientError, jwt.PyJWKSetError, ValueError, OSError,
+                KeyError, TypeError, RecursionError) as e:
             raise jwt.PyJWKClientConnectionError(
-                f'The sign-in key endpoint gave an unusable answer: {e!r}') from e
+                f'The sign-in key endpoint gave an unusable answer: {_brief_error(e)}') from e
+
+
+def _decode_with_signing_key(jwks_client, token, alg):
+    """Verify an asymmetric token against the key its `kid` names (TD-1455).
+
+    ⚠ THE KEY DECIDES THE ALGORITHM, NOT THE TOKEN. The token's `alg` header must be one of
+    `ASYMMETRIC_ALGORITHMS` and equal the key's own algorithm, and decode is pinned to that one
+    algorithm. Before this, a token with the real EC `kid` but an `RS256` header reached decode
+    with the EC key and PyJWT raised TypeError: a 500 for any anonymous caller. Every refusal
+    here is a `PyJWTError`, so the request stays anonymous (401). Never accepts a token.
+    """
+    if alg not in ASYMMETRIC_ALGORITHMS:
+        raise jwt.InvalidAlgorithmError(f'Token algorithm {alg!r} is not allowed')
+    signing_key = jwks_client.get_signing_key_from_jwt(token)
+    key_alg = getattr(signing_key, 'algorithm_name', None)
+    if key_alg != alg:
+        raise jwt.InvalidAlgorithmError(
+            f'Token algorithm {alg!r} does not match its signing key ({key_alg!r})')
+    try:
+        return jwt.decode(token, signing_key.key, algorithms=[key_alg], audience='authenticated')
+    except TypeError as e:
+        # Belt and braces: a key PyJWT cannot use for this algorithm is a refusal, not a 500.
+        raise jwt.InvalidKeyError(f'Signing key unusable: {_brief_error(e)}') from e
 
 
 def _get_jwks_client():
@@ -194,15 +244,9 @@ class SupabaseAuthMiddleware:
                         logger.warning("JWKS client not configured (SUPABASE_URL missing)")
                         payload = None
                     else:
-                        signing_key = jwks_client.get_signing_key_from_jwt(token)
-                        # Pin a fixed asymmetric allowlist rather than echoing the token's own
-                        # alg header (TD audit 2026-06-14 — avoids any alg-confusion foot-gun).
-                        payload = jwt.decode(
-                            token,
-                            signing_key.key,
-                            algorithms=['ES256', 'RS256'],
-                            audience='authenticated',
-                        )
+                        # Pinned to the signing key's own algorithm, which must match the
+                        # header and the allowlist (TD audit 2026-06-14; TD-1455).
+                        payload = _decode_with_signing_key(jwks_client, token, alg)
 
                 if payload:
                     # Attach user info to request. ⚠ Audit SEC-02: `email_verified` is read from the
@@ -238,14 +282,15 @@ class SupabaseAuthMiddleware:
                 # login answers a retryable 503, not the clear "no" of a 401. Must sit ABOVE
                 # `PyJWTError`, which it subclasses. An unknown kid is NOT this (it stays 401).
                 # TD-1441: `_SignInKeyClient` also raises this for a broken key-endpoint answer
-                # (not JSON, reset mid-read, not an object, no usable signing key).
+                # (not JSON, reset mid-read, not an object, no usable signing key); TD-1455 adds
+                # JSON nested too deep and a key PyJWT cannot build.
                 logger.warning(f"JWKS fetch failed; sign-in cannot be checked: {e}")
                 request.auth_unavailable = True
 
             except jwt.PyJWTError as e:
                 # PyJWTError also covers PyJWKClientError (unknown kid / JWKS fetch failure),
                 # which is NOT an InvalidTokenError and used to surface as a 500.
-                logger.warning(f"Invalid JWT token: {e}")
+                logger.warning(f"Invalid JWT token: {_brief_error(e)}")
                 # Don't block - let the view decide how to handle
 
         response = self.get_response(request)
