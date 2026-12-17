@@ -881,6 +881,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1253** - Fixture drift: UL0481001, FB0500001 and IKBN-DIP-002 - low
 - **TD-1254** - Course cards show only the first campus - low
 - **TD-1255** - Reject or suspend a sponsor takes no reason (was SPN-05a) - low
+- **TD-1262** - Damaged PDF uploads count as tries and can hide a good new copy (DPU) - medium (DEFERRED)
 - **TD-EPF-1** - The live EPF rules read puts the parent's IC in `employer`; the "000000000" no-employer proof is lost - high
 - **TD-EPF-2** - The EPF rules read gives a wrong statement_date on 3 of 28 statements - medium
 - **TD-EPF-3** - On a photo, the EPF rules read copies an OCR letter drop into the member name - medium
@@ -13157,3 +13158,26 @@ One line each. These touch neither money nor identity. The entries above carry t
 
 **Raised from plan SPN, 17 Dec 2026 (owner ruling PRL/SPN-1: SPN-05b and SPN-05c dropped).** Rejecting or suspending a sponsor asks for no reason, so the record cannot say why. Add a reason field and show it to the lead. SPN-05b and SPN-05c are dropped.
 
+
+## Raised 17 Dec 2026 - damaged PDF uploads (TD-1262)
+
+### [TD-1262] Damaged PDF uploads count as tries and can hide a good new copy (DPU) - medium
+
+**Status: open, DEFERRED by owner 17 Dec 2026: build after the contract work is live. Not to be built before that.**
+
+**Problem.** About 2% of student PDFs cannot be opened (stored error 'no image'; the stored bytes equal the uploaded bytes, so the files are damaged at the student's end). Today:
+- (a) each damaged file counts as a try, and after 3 tries the item goes to officer hold (needs_officer_eye);
+- (b) it also uses one of the slot's 4 uploads (H6 cap);
+- (c) an unopenable live copy can outrank a usable new copy in `promotion.should_promote` / `doc_quality` (STR: 'unreadable' ranks above stale/future/not_approved);
+- (d) no free check runs before the paid read; `DocumentSignUploadView` has no throttle and there is no minimum file size;
+- (e) the officer viewer link expires after 1 hour and shows a raw "InvalidJWT exp" error.
+
+**Owner rules (17 Dec 2026).** A damaged or unopenable file must not count as a try. Repeated damaged files change the message to "take a photo instead", never a lock. After 20 damaged files in 1 hour the account must wait. The door check must be free and run before any paid read.
+
+**Plan.** `docs/plans/2026-12-17-damaged-pdf-uploads-plan.md` on branch `plan/damaged-pdf-uploads` (commit 6f86a8499). About 47 files, 28 h, one release, no migration. Not on main yet.
+
+**Open owner decisions in the plan.** (1) Is a password-locked PDF a try or not (plan recommends: not a try). (2) Should the re-evaluation command lift existing holds (plan recommends: yes, when nothing else holds it).
+
+**Interim.** One-off owner-approved reset on 17 Dec 2026 for app 706 (item 4306: hold removed, tries set to 0); it was the only case held purely by damaged files at that time. Students who hit this meanwhile: staff ask them to send a photo, not the same PDF.
+
+**Origin.** 'no image' was classed as the student's fault in 9d3ff53a1 (2026-10-25); the attempts breaker came in b8b6f0872 (2026-07-09).
