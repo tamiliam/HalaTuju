@@ -28,5 +28,10 @@
     "digest": "bb61ea1e50b272919e9d69ddd04ee60a31c1da1ea32ca1553c30067f63ec852c",
     "note": "TD-1457 Part 1 (2026-12-17, batch 84): the salary-slot read (its schema and prompt) is now pinned here. On a declaration, akuan or confirmation form the name and IC are the person who signs it, never the student named in the body; the name is left empty when the signer's name is not printed. A new signed_date field holds the form's signing date (Tarikh). Normal payslips are read as before; the scoring cascade is unchanged.",
     "also_ok": []
+  },
+  "1.8.0": {
+    "digest": "be29065d6506d4da8d15c8fa7b247a5bf4701b089d73982edab5a008983b97e6",
+    "note": "TD-1457 Part 1 review round 1 (2026-12-17, batch 84; 1.7.0 was never live). The signer rule is narrowed to a SELF-declaration: an akuan form in which the earner signs a first-person statement about their own income ('Saya ... mengaku', 'I hereby declare'). There the name and IC are the signer, never the student in the body, and are left empty when not shown. A letter or certificate in which someone else confirms the earner's income (an employer or HR Surat Pengesahan Gaji, a ketua kampung or penghulu Surat Pengesahan Pendapatan, a department Borang Pengesahan Pendapatan, an EA form) keeps the payslip rule: the person the letter is about, never the official who signs it. signed_date is read only on a self-declaration. The pins now also cover the prompt template (gemini_read.field_read_prompt, a word-for-word move), the warning voice and topics line, and the field clean-up in sanitize with the name and IC helpers it calls. The scoring cascade is unchanged.",
+    "also_ok": []
   }
 }

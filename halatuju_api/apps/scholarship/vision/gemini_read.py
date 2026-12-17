@@ -179,6 +179,22 @@ def semester_hand_off(doc_type: str, image, content_type: str):
     return read_semester(image, content_type)
 
 
+def field_read_prompt(doc_label: str, hint: str, ocr_text: Optional[str] = None) -> str:
+    """The field-read prompt of `extract_document_fields`: the image read when ``ocr_text`` is None, else the
+    OCR-text read. Its own function so the `salary_doc` model can pin it (TD-1457 review round 1)."""
+    if ocr_text is None:
+        return (
+            f'This is an image of a Malaysian {doc_label}. Read it carefully and extract '
+            'the listed fields exactly as printed. If a field is missing or unclear, leave '
+            f'it empty and add a short note to "warnings". Do NOT invent values.{_WARNING_VOICE}{hint}'
+        )
+    return (
+        f'Here is the OCR text from a Malaysian {doc_label}. Extract the listed fields '
+        'exactly as printed. If a field is missing or unclear, leave it empty and add a '
+        f'short note to "warnings". Do NOT invent values.{_WARNING_VOICE}{hint}\n\nOCR TEXT:\n{(ocr_text or "")[:6000]}'
+    )
+
+
 def extract_document_fields(ocr_text: str, doc_type: str, *, image: Optional[bytes] = None,
                             content_type: str = '', **offer_context) -> dict:
     """Gemini extracts the per-doc-type fields. Pass ``image`` to read the document
@@ -202,21 +218,13 @@ def extract_document_fields(ocr_text: str, doc_type: str, *, image: Optional[byt
         img, mime = _as_image_for_gemini(image, content_type)
         if img is None:
             return {'fields': {}, 'warnings': [], 'error': 'no image for extraction'}
-        prompt = (
-            f'This is an image of a Malaysian {doc_label}. Read it carefully and extract '
-            'the listed fields exactly as printed. If a field is missing or unclear, leave '
-            f'it empty and add a short note to "warnings". Do NOT invent values.{_WARNING_VOICE}{hint}'
-        )
+        prompt = field_read_prompt(doc_label, hint)
         def call(models):
             return _v._call_gemini_json(prompt, schema, image=img, mime_type=mime, models=models)
     else:
         if not (ocr_text or '').strip():
             return {'fields': {}, 'warnings': [], 'error': 'no text'}
-        prompt = (
-            f'Here is the OCR text from a Malaysian {doc_label}. Extract the listed fields '
-            'exactly as printed. If a field is missing or unclear, leave it empty and add a '
-            f'short note to "warnings". Do NOT invent values.{_WARNING_VOICE}{hint}\n\nOCR TEXT:\n{(ocr_text or "")[:6000]}'
-        )
+        prompt = field_read_prompt(doc_label, hint, ocr_text)
         def call(models):
             return _v._call_gemini_json(prompt, schema, models=models)
     if doc_type == 'results_slip':   # OCR-first S5: 3.8 only, every answer checked, one retry

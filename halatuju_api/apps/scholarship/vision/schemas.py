@@ -185,7 +185,9 @@ SEMESTER_TEXT_HINT = _SEMESTER_WHAT + ' The text may come from any page of the f
 
 # ── The salary slip slot (pinned by the `salary_doc` model, `model_table.py`; any change here needs a
 # `salary_doc.MODEL_VERSION` bump). TD-1457 (1.7.0): on a declaration form the name / IC are the SIGNER's, and
-# the signing date is read as `signed_date`.
+# the signing date is read as `signed_date`. 1.8.0 (review r1): only on a SELF-declaration (the earner signs about
+# their own income); a letter in which someone else confirms the earner's income is read as the earner. The
+# signing date is read and stored only: no chip, band or freshness rule reads it yet (TD-1457).
 SALARY_SLIP_SCHEMA = _with_warning_topics(_doc_schema({'name': _STR, 'nric': _STR, 'employer': _STR,
                                                        'currency': _STR, 'gross_income': _STR,
                                                        'net_income': _STR, 'gross_income_ytd': _STR,
@@ -201,16 +203,24 @@ SALARY_SLIP_HINT = (
     'is UNLABELLED; keep the 12 digits. Do NOT use the employee / staff / payroll '
     'number (usually shorter and often prefixed with a letter, e.g. "F01677") as the '
     'IC. '
-    'A DECLARATION / AKUAN / PENGESAHAN / confirmation form (e.g. "Borang Akuan Pengesahan '
-    'Pendapatan", "Surat Akuan", a statement of income) is different: there "name" and "nric" '
-    '= the person who SIGNS or declares it, NEVER the person the form is about (a student or '
-    'child named in the body, even with that person\'s IC number beside the name). The '
-    'signer\'s IC is often the only IC number written under the signature; use that one. If '
-    'the signer\'s name is not printed or written on the form, leave "name" EMPTY (do not '
-    'copy the name from the body); likewise leave "nric" EMPTY when no IC of the signer is '
-    'shown. "signed_date" = the date the form was signed or declared ("Tarikh" beside or '
-    'below the signature, printed or hand-written), exactly as written; on a payslip or a '
-    'statement with no signature date, leave "signed_date" empty. '
+    'A SELF-DECLARATION is different: an AKUAN form in which the EARNER (the parent) signs a '
+    'statement about THEIR OWN income, written in the first person ("Saya ... mengaku", '
+    '"dengan ini mengaku", "dengan ini mengisytiharkan", "I hereby declare"; e.g. "Borang Akuan '
+    'Pendapatan", "Surat Akuan", "Akuan Berkanun"). Judge by WHO declares, not by the title. '
+    'On a self-declaration "name" and "nric" = the person who SIGNS and declares it, NEVER the '
+    'person the form is about (a student or child named in the body, even with that person\'s '
+    'IC number beside the name), and never a witness or Pesuruhjaya Sumpah. The signer\'s IC '
+    'is often the only IC number written under the signature; use that one. If the signer\'s '
+    'name is not printed or written on the form, leave "name" EMPTY (do not copy the name from '
+    'the body); likewise leave "nric" EMPTY when no IC of the signer is shown. '
+    'A LETTER or CERTIFICATE in which SOMEONE ELSE confirms the earner\'s income keeps the '
+    'payslip rule: "name" and "nric" = the person the letter is ABOUT (the earner), NEVER the '
+    'official who signs or stamps it. For example an employer or HR "Surat Pengesahan Gaji", '
+    'a ketua kampung or penghulu "Surat Pengesahan Pendapatan", a government department '
+    '"Borang Pengesahan Pendapatan" signed by an officer, or an EA form. '
+    '"signed_date" = the date a self-declaration was signed or declared ("Tarikh" beside or '
+    'below the signature, printed or hand-written), exactly as written; on a payslip, a '
+    'letter or a statement with no signature date, leave "signed_date" empty. '
     '"employer" = the company (leave empty for a benefit/pension statement); '
     '"currency" = the pay currency. Set "SGD" if this is a SINGAPORE payslip — '
     'tell-tale signs: an "S$" sign on the amounts, CPF (Central Provident Fund) or '

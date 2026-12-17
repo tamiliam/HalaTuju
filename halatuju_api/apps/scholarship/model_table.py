@@ -83,7 +83,17 @@ MODELS = {
                  # TD-1457 (1.7.0): the salary-slot read itself (the signer on a declaration, the signing date)
                  (f'{_APP}/vision/schemas.py', 'SALARY_SLIP_SCHEMA'),
                  (f'{_APP}/vision/schemas.py', 'SALARY_SLIP_HINT')]
-        + [(f'{_APP}/vision/warning_topics.py', n) for n in ('KEY', 'TOPICS')],   # the schema's warning-topic list
+        + [(f'{_APP}/vision/warning_topics.py', n) for n in ('KEY', 'TOPICS', 'PROMPT_LINE', 'keep_aligned')]
+        # TD-1457 review r1 (1.8.0): what else builds the salary prompt or cleans its answer, as the
+        # semester and offer readers pin them (the prompt template, its warning voice, the clean-up)
+        + [(f'{_APP}/vision/gemini_read.py', n) for n in ('_WARNING_VOICE', 'field_read_prompt')]
+        + [(f'{_APP}/vision/sanitize.py', n) for n in (
+            '_sanitize_extracted_fields', '_drop_expected_warnings', 'drop_expected_warnings_aligned')]
+        # what the clean-up reaches in other files (pins follow their imports), as the offer reader pins them
+        + [(f'{_APP}/vision/judge.py', '_strip_name_label'), (f'{_APP}/name_order.py', 'patronymic_reversed')]
+        + [(f'{_APP}/vision/names.py', n) for n in (
+            'name_match', 'nric_close', 'nric_dob_agrees', 'nric_match', '_split_glued_markers',
+            'canonical_name_tokens')],
     },
     'electricity_doc': {
         'constant': (f'{_G}/electricity_doc.py', 'MODEL_VERSION'),

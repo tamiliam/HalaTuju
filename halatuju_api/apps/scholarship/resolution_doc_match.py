@@ -90,7 +90,8 @@ def _income_proof(doc, dt):
     """A salary slip or EPF statement: a person-red clash, else hold an unread file."""
     from . import income_engine
     from .doc_red_keys import person_red
-    if person_red(dt, income_engine.student_income_proof_check(doc)):
+    chk = income_engine.student_income_proof_check(doc)
+    if person_red(dt, chk):
         return 'mismatch'
     # V2 (#4): a Gemini error / blank read used to fall through to 'ok' and resolve the request
     # UNVERIFIED. Hold instead: not scanned yet → 'pending'; read nothing/badly → 'unreadable'.
@@ -98,6 +99,10 @@ def _income_proof(doc, dt):
     if sv in ('', 'review_manually'):
         return 'pending'
     if sv in ('wrong_doc', 'unreadable', 'incomplete'):
+        return 'unreadable'
+    # TD-1457 (review r1): a paper that shows neither a name nor an IC proves nobody's income (a declaration
+    # whose signer printed neither), so both checks read "no reference" and nothing is red. Hold the task.
+    if chk and not (chk.get('name') or '').strip() and not (chk.get('nric') or '').strip():
         return 'unreadable'
 
 

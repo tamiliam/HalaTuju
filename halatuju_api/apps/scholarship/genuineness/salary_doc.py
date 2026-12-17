@@ -82,7 +82,13 @@ from .salary_voucher_dates import wage_line_month
 #                        the IC under the signature), never the student named in the body; a name not printed is left
 #                        empty; the signing date ("Tarikh") is read as `signed_date`. Payslips are read as before. The
 #                        scoring cascade in this file is unchanged.
-MODEL_VERSION = '1.7.0'
+#   1.8.0 (2026-12-17) — TD-1457 review round 1: the signer rule is narrowed to a SELF-declaration (the earner
+#                        signs about their own income, first person); a letter in which someone else confirms the
+#                        earner's income (employer, ketua kampung / penghulu, a department, an EA form) is read as
+#                        the earner, never the signing official. `signed_date` only on a self-declaration. The
+#                        prompt template, warning voice and answer clean-up (`gemini_read`, `sanitize`)
+#                        and the topics line are now pinned too. The scoring cascade is unchanged.
+MODEL_VERSION = '1.8.0'
 
 #: #88 v2a: what joins the pages of a multi-page scanned read (`vision.ocr`, the kept text), in page order. A form feed
 #: on a line of its own; no single-page read and no text layer contains it. Only this model reads the pages; every other
