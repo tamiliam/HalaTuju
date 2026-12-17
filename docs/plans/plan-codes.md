@@ -21,7 +21,7 @@ Every plan has a unique 3-letter code. Sprint IDs are `CODE-NN` (see the Sprint 
 | TDF | `docs/plans/2026-12-14-td-fix-session-brief.md` | active |
 | INC | `docs/plans/income/income_roadmap.md` | open (INC-05 to INC-15 left; check overlap with CK2 first) |
 | OCR | `docs/plans/ocr-first-roadmap.md` | open (already numbered OCR-NN; OCR-14 and the lane switches left) |
-| SEM | `docs/plans/2026-12-01-semester-results-build.md` | open (built; SEM-00 paid re-read waits for the owner) |
+| SEM | `docs/plans/2026-12-01-semester-results-build.md` | done (SEM-01 built; SEM-00 re-read ran 6 Dec 2026, confirmed 17 Dec; follow-ups TD-1248, TD-1249) |
 | BUM | `docs/plans/2026-10-28-bumi-and-islamic-coverage-roadmap.md` | open (sprints A to F2 live; later steps unconfirmed; branch sprint-a-bumi-data has one unmerged commit) |
 | HOS | `docs/plans/2026-11-07-higher-owed-spm-only.md` | unclear (branch fix-higher-owed-spm has 2 unmerged commits) |
 | RPL | `docs/plans/2026-11-13-a5-replay-owner-steps.md` | parked (replay built in R1 and R2; owner confirmed 17 Dec 2026 that R3 was never run, no step done; runs only on a fresh owner yes; read by test_replay_harness.py) |

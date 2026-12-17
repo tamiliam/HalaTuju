@@ -872,6 +872,8 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1245** - The cockpit payload serves keys that no screen reads - low
 - **TD-1246** - Ask kind 'human' is handled by four readers but never created - low
 - **TD-1247** - The intake snapshot's form_data is always empty - low
+- **TD-1248** - A document re-read overwrites the old read with no copy kept - medium
+- **TD-1249** - One semester slip was paid for twice in the 6 Dec re-read; its pass mark was lost between runs - low
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -13076,6 +13078,16 @@ Owner ruling the same day (`docs/decisions.md`, commit 46bb69f35): "confirm it a
 ### [TD-1247] The intake snapshot's form_data is always empty - low
 
 **Raised 17 Dec 2026 (flow map finding AB-F33; owner reply "yes"; found, not fixed).** The web sends `form_data` as an empty object (`applyPayload.ts` 92), so the frozen intake snapshot (`services/profile_sync.py` 150-212) always holds `{}` there. Only serializers read the snapshot. **Fix:** stop sending and storing the empty `form_data` part (keep old snapshots as they are). Do it with TD-1245. *(A - S)*
+
+## Raised 17 Dec 2026 - the semester re-read check (TD-1248, TD-1249)
+
+### [TD-1248] A document re-read overwrites the old read with no copy kept - medium
+
+**Raised 17 Dec 2026 (found by the SEM-00 pre-flight; found, not fixed).** `_store_field_read` writes the new read over `vision_fields`, and no history or snapshot table keeps the old one. A bad re-read (wrong flags, wrong model, a Gemini outage) cannot be undone, and a before/after score has no stored "before". Past re-reads made one-off `*_backup_*` tables by hand. **Fix:** keep the previous `vision_fields` (with its model version and pass) in a small history row on every re-read write, with tests; or make a backup table a required step of every re-read run. Needs a plan decision; touches document reads, so Opus build and review. *(A - S)*
+
+### [TD-1249] One semester slip was paid for twice in the 6 Dec re-read; its pass mark was lost between runs - low
+
+**Raised 17 Dec 2026 (found by the SEM-00 pre-flight; found, not fixed).** The 6 Dec runs used pass `reextract_2026_12_semester`. Doc 1780 was read at 09:03 (execution dz8k9) and again at 12:18 (execution fbzjq), because its pass mark from the first run was gone by the second. Cost is small (one Gemini call), but a lost pass mark means a re-run can pay twice for every document. **Fix:** find what clears the pass mark between runs (a later write to the same row, or a re-upload path), add a test that a second run of the same pass skips a document read by the first. *(A - S)*
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 

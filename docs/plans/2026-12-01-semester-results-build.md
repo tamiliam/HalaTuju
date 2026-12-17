@@ -7,7 +7,7 @@ Plan code `SEM` (see `docs/plans/plan-codes.md`). IDs are permanent; the old nam
 | ID | Goal | Status | Commit |
 |---|---|---|---|
 | SEM-01 | The semester results method build (phases 1 to 3) | done | fd4cb8631 (merged into main) |
-| SEM-00 | Phase 4: the paid re-read of stored semester results (owner yes, count of decided cases) | open (owner; not run as of 17 Dec) |  |
+| SEM-00 | Phase 4: the paid re-read of stored semester results (owner yes, count of decided cases) | done (ran 6 Dec 2026: release-decisions executions 2b2rt dry run, dz8k9, fbzjq; pass reextract_2026_12_semester; 17 undecided slips, about US$0.09; checked 17 Dec, nothing left to read; the 43 decided slips stay on the old read by choice 2a) | - |
 
 Old name -> new ID: the sprint (phases 1 to 3) -> SEM-01; Phase 4 -> SEM-00.
 
