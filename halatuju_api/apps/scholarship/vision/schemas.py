@@ -183,6 +183,64 @@ SEMESTER_LATER_HINT = (
 SEMESTER_TEXT_HINT = _SEMESTER_WHAT + ' The text may come from any page of the file, in order.' + _SEMESTER_FIELDS
 
 
+# ── The salary slip slot (pinned by the `salary_doc` model, `model_table.py`; any change here needs a
+# `salary_doc.MODEL_VERSION` bump). TD-1457 (1.7.0): on a declaration form the name / IC are the SIGNER's, and
+# the signing date is read as `signed_date`.
+SALARY_SLIP_SCHEMA = _with_warning_topics(_doc_schema({'name': _STR, 'nric': _STR, 'employer': _STR,
+                                                       'currency': _STR, 'gross_income': _STR,
+                                                       'net_income': _STR, 'gross_income_ytd': _STR,
+                                                       'period': _STR, 'signed_date': _STR}))
+SALARY_SLIP_HINT = (
+    ' This is a Malaysian salary slip / payslip — OR a government benefit / pension '
+    'payment statement (e.g. a PERKESO/SOCSO "Penyata Bayaran Faedah" survivor\'s '
+    'pension "Pencen Penakat"), which counts as household income too. "name" = the '
+    'EMPLOYEE\'s / recipient\'s full name; "nric" = their Malaysian IC number — look '
+    'for a label ("No. K/P" / "No. KP" / "K/P" / "IC No" / "No. Kad Pengenalan" / '
+    '"MyKad"), OR any 12-digit number shaped like a MyKad (YYMMDD-PB-#### — six '
+    'digits, then two, then four) sitting in the employee-details block even if it '
+    'is UNLABELLED; keep the 12 digits. Do NOT use the employee / staff / payroll '
+    'number (usually shorter and often prefixed with a letter, e.g. "F01677") as the '
+    'IC. '
+    'A DECLARATION / AKUAN / PENGESAHAN / confirmation form (e.g. "Borang Akuan Pengesahan '
+    'Pendapatan", "Surat Akuan", a statement of income) is different: there "name" and "nric" '
+    '= the person who SIGNS or declares it, NEVER the person the form is about (a student or '
+    'child named in the body, even with that person\'s IC number beside the name). The '
+    'signer\'s IC is often the only IC number written under the signature; use that one. If '
+    'the signer\'s name is not printed or written on the form, leave "name" EMPTY (do not '
+    'copy the name from the body); likewise leave "nric" EMPTY when no IC of the signer is '
+    'shown. "signed_date" = the date the form was signed or declared ("Tarikh" beside or '
+    'below the signature, printed or hand-written), exactly as written; on a payslip or a '
+    'statement with no signature date, leave "signed_date" empty. '
+    '"employer" = the company (leave empty for a benefit/pension statement); '
+    '"currency" = the pay currency. Set "SGD" if this is a SINGAPORE payslip — '
+    'tell-tale signs: an "S$" sign on the amounts, CPF (Central Provident Fund) or '
+    'SDL (Skills Development Levy) lines, an employer ending "Pte Ltd" / "Private '
+    'Limited", a Singapore address, or a Singapore work-pass / FIN number. Otherwise '
+    '"MYR" (a Malaysian slip shows RM, with EPF/KWSP and SOCSO/PERKESO); '
+    '"gross_income" = the GROSS monthly pay = the TOTAL earnings for the month = '
+    'basic salary PLUS all allowances and overtime (the "Total Payment" / "Jumlah '
+    'Pendapatan" / gross-earnings total). Do NOT use the "Basic Salary" line alone '
+    'when a higher total-earnings figure is shown — a job with overtime/allowances '
+    'earns more than its basic. For a benefit/pension statement, '
+    'the regular MONTHLY benefit amount (e.g. "Amaun Bayaran" RM687.50); "net_income" '
+    '= the net/take-home pay; "gross_income_ytd" = the YEAR-TO-DATE / cumulative '
+    'gross total — labelled "Year To Date" / "YTD" / "Jumlah Terkumpul" / '
+    '"Pendapatan Terkumpul" / "Terkumpul" / "Sehingga Kini" / "Cumulative"; OR, when '
+    'the earnings are laid out in TWO number columns (the current month vs a '
+    'cumulative / "Terkumpul" column), it is the CUMULATIVE column total — read BOTH '
+    'columns, do not stop at the first. It captures variable overtime a single month '
+    'misses; leave empty only if the slip truly shows one month with no cumulative '
+    'figure. "period" = the pay month/year (e.g. "March 2026"). '
+    'IMPORTANT for money fields: on a HAND-WRITTEN voucher the amount is often '
+    'ruled into TWO columns — ringgit (RM) and sen (cents) — separated by a '
+    'vertical line. Read that line as a DECIMAL POINT: "326 | 00" is RM326.00, '
+    '"4856 | 75" is RM4856.75. NEVER concatenate the two columns into one whole '
+    'number (RM326.00 must not become 32600). Also: the take-home pay (net) can '
+    'never exceed the gross — if your reading makes net > gross, you have likely '
+    'mis-read a column; re-read. '
+    'Leave a field empty if it is not present.')
+
+
 _FIELD_SCHEMAS = {
     # Income Check-1: read the earner's NRIC too, so a member-tagged slip can be
     # cross-checked against that member's IC (name + IC number), not the student.
@@ -191,10 +249,7 @@ _FIELD_SCHEMAS = {
     # longer proves B40. Covers both the MOF letter and the MySTR portal screenshot.
     'str': _doc_schema({'recipient_name': _STR, 'recipient_nric': _STR, 'status': _STR,
                         'year': _STR, 'amount': _STR, 'source_type': _STR_SOURCE}),
-    'salary_slip': _with_warning_topics(_doc_schema({'name': _STR, 'nric': _STR, 'employer': _STR,
-                                                     'currency': _STR, 'gross_income': _STR,
-                                                     'net_income': _STR, 'gross_income_ytd': _STR,
-                                                     'period': _STR})),
+    'salary_slip': SALARY_SLIP_SCHEMA,     # TD-1457: its own pinned constant (above)
     'epf': _doc_schema({'name': _STR, 'nric': _STR, 'employer': _STR, 'employer_number': _STR,
                         'latest_balance': _STR, 'last_contribution': _STR,
                         'monthly_contribution': _STR, 'months_counted': _STR,
@@ -379,43 +434,7 @@ _DOC_HINTS = {
                    '— because that is when this bill was issued. Do NOT use "Bil Akhir" / "Bayaran '
                    'Akhir" for the date (those are the PREVIOUS bill and the LAST payment, not this '
                    'bill). Leave any field empty if it is not present.'),
-    'salary_slip': (' This is a Malaysian salary slip / payslip — OR a government benefit / pension '
-                    'payment statement (e.g. a PERKESO/SOCSO "Penyata Bayaran Faedah" survivor\'s '
-                    'pension "Pencen Penakat"), which counts as household income too. "name" = the '
-                    'EMPLOYEE\'s / recipient\'s full name; "nric" = their Malaysian IC number — look '
-                    'for a label ("No. K/P" / "No. KP" / "K/P" / "IC No" / "No. Kad Pengenalan" / '
-                    '"MyKad"), OR any 12-digit number shaped like a MyKad (YYMMDD-PB-#### — six '
-                    'digits, then two, then four) sitting in the employee-details block even if it '
-                    'is UNLABELLED; keep the 12 digits. Do NOT use the employee / staff / payroll '
-                    'number (usually shorter and often prefixed with a letter, e.g. "F01677") as the '
-                    'IC. "employer" = the company (leave empty for a benefit/pension statement); '
-                    '"currency" = the pay currency. Set "SGD" if this is a SINGAPORE payslip — '
-                    'tell-tale signs: an "S$" sign on the amounts, CPF (Central Provident Fund) or '
-                    'SDL (Skills Development Levy) lines, an employer ending "Pte Ltd" / "Private '
-                    'Limited", a Singapore address, or a Singapore work-pass / FIN number. Otherwise '
-                    '"MYR" (a Malaysian slip shows RM, with EPF/KWSP and SOCSO/PERKESO); '
-                    '"gross_income" = the GROSS monthly pay = the TOTAL earnings for the month = '
-                    'basic salary PLUS all allowances and overtime (the "Total Payment" / "Jumlah '
-                    'Pendapatan" / gross-earnings total). Do NOT use the "Basic Salary" line alone '
-                    'when a higher total-earnings figure is shown — a job with overtime/allowances '
-                    'earns more than its basic. For a benefit/pension statement, '
-                    'the regular MONTHLY benefit amount (e.g. "Amaun Bayaran" RM687.50); "net_income" '
-                    '= the net/take-home pay; "gross_income_ytd" = the YEAR-TO-DATE / cumulative '
-                    'gross total — labelled "Year To Date" / "YTD" / "Jumlah Terkumpul" / '
-                    '"Pendapatan Terkumpul" / "Terkumpul" / "Sehingga Kini" / "Cumulative"; OR, when '
-                    'the earnings are laid out in TWO number columns (the current month vs a '
-                    'cumulative / "Terkumpul" column), it is the CUMULATIVE column total — read BOTH '
-                    'columns, do not stop at the first. It captures variable overtime a single month '
-                    'misses; leave empty only if the slip truly shows one month with no cumulative '
-                    'figure. "period" = the pay month/year (e.g. "March 2026"). '
-                    'IMPORTANT for money fields: on a HAND-WRITTEN voucher the amount is often '
-                    'ruled into TWO columns — ringgit (RM) and sen (cents) — separated by a '
-                    'vertical line. Read that line as a DECIMAL POINT: "326 | 00" is RM326.00, '
-                    '"4856 | 75" is RM4856.75. NEVER concatenate the two columns into one whole '
-                    'number (RM326.00 must not become 32600). Also: the take-home pay (net) can '
-                    'never exceed the gross — if your reading makes net > gross, you have likely '
-                    'mis-read a column; re-read. '
-                    'Leave a field empty if it is not present.'),
+    'salary_slip': SALARY_SLIP_HINT,       # TD-1457: its own pinned constant (above)
     'epf': (' This is a Malaysian EPF/KWSP statement ("PENYATA AHLI"). "name" = the member\'s '
             'full name; "nric" = "No. Kad Pengenalan" (keep the 12 digits). "employer_number" = '
             '"No. Majikan" EXACTLY as printed, INCLUDING when it is all zeros ("000000000" — that '

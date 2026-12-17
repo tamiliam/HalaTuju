@@ -112,7 +112,8 @@ def v11_income_proof_rows(doc):
         rows.append(('ic_no',) + _v12_raw_mismatch_first(c, 'display_nric_status', 'nric_status') + (False,))
     else:
         rows.append(('ic_no',) + _v12_slip_no_number(doc) + (False,))
-    date = _income_point(c, 'period') if dt == 'salary_slip' else _income_point(c, 'statementDate')
+    # TD-1457: a declaration form prints no pay period; its signing date (``signedDate``) dates it instead.
+    date = _income_point(c, 'period', 'signedDate') if dt == 'salary_slip' else _income_point(c, 'statementDate')
     rows.append(('date', *_v12_date_status(date, _get(doc, 'uploaded_at')), False))
     return rows
 

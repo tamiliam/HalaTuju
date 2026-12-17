@@ -536,7 +536,7 @@ def student_income_proof_check(doc):
     # lifetime balance is never mistaken for monthly income).
     if dt == 'salary_slip':
         raw_points = [('amount', f.get('gross_income') or f.get('net_income')),
-                      ('period', f.get('period'))]
+                      ('period', f.get('period')), ('signedDate', f.get('signed_date'))]   # TD-1457: a form's Tarikh
     else:                                          # epf
         # The contribution income figure is the AVERAGE over the months shown (steadier than
         # one row; RM0.00 when the statement shows no contributions — a 'no active salary'

@@ -221,7 +221,8 @@ def _income_proof_checklist(doc, c):
     points = _get(c, 'points')
     for p in points if isinstance(points, list) else []:     # the web: a non-list throws
         key = _tpl(p, 'key')
-        if not (slip and key == 'period'):                   # the slip's period is its Date chip
+        # The slip's period is its Date chip; TD-1457: a form's signing date has no student label (yet)
+        if not (slip and key in ('period', 'signedDate')):
             chips.append(_plain(key, _I + key, value=_trim(_get(p, 'value'))))
     return chips
 

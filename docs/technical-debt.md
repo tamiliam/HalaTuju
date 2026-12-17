@@ -874,6 +874,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1247** - The intake snapshot's form_data is always empty - low
 - **TD-1248** - A document re-read overwrites the old read with no copy kept - medium
 - **TD-1249** - One semester slip was paid for twice in the 6 Dec re-read; its pass mark was lost between runs - low
+- **TD-1457** - A parent declaration form in the payslip slot is read as the student, not the signer - medium - PARTLY FIXED 2026-12-17 (batch 84)
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -13088,6 +13089,22 @@ Owner ruling the same day (`docs/decisions.md`, commit 46bb69f35): "confirm it a
 ### [TD-1249] One semester slip was paid for twice in the 6 Dec re-read; its pass mark was lost between runs - low
 
 **Raised 17 Dec 2026 (found by the SEM-00 pre-flight; found, not fixed).** The 6 Dec runs used pass `reextract_2026_12_semester`. Doc 1780 was read at 09:03 (execution dz8k9) and again at 12:18 (execution fbzjq), because its pass mark from the first run was gone by the second. Cost is small (one Gemini call), but a lost pass mark means a re-run can pay twice for every document. **Fix:** find what clears the pass mark between runs (a later write to the same row, or a re-upload path), add a test that a second run of the same pass skips a document read by the first. *(A - S)*
+
+## Raised 17 Dec 2026 - batch 84 (TD-1457)
+
+### [TD-1457] A parent declaration form in the payslip slot is read as the student, not the signer - medium
+
+- PARTLY FIXED 2026-12-17 (batch 84)
+
+**Raised 17 Dec 2026 (lead brief, batch 84).** A parent's income declaration form (for example "Borang Akuan Pengesahan Pendapatan") sits in the slot "Father's income declaration or letter" (doc type salary_slip). Line 1 of its body names the student with the student's IC; the parent signs, writes only their own IC under the signature, and dates it by hand ("Tarikh"); the parent's name is not printed. The reader took the name and IC from the student, so both were matched against the father and went red, and the coach wrongly said "wrong person".
+
+**Part 1 done (batch 84, salary_doc 1.6.0 to 1.7.0).** The salary-slot schema and prompt are now their own constants (`SALARY_SLIP_SCHEMA`, `SALARY_SLIP_HINT` in `vision/schemas.py`), pinned in the `salary_doc` model. On a declaration, akuan or confirmation form, `name` and `nric` are the person who signs; `name` is left empty when the signer's name is not printed. A new `signed_date` field holds the signing date; `identity_checks.student_income_proof_check` passes it on as the point `signedDate`, and the card-points Date chip (`doc_chips_income.v11_income_proof_rows`) reads `period` first and falls back to `signedDate`. Normal payslips are read as before. This partly closes TD-1216, for the payslip slot only (the support-letter read still has no issue date). The officer and student display Date chips and engine freshness still read `period` only.
+
+**Part 2 waits for the owner.** Name shown grey ("not printed") when the signer's name is not on the form, and IC takes Name's weight in `card_points_income.effective_weights`. Not built.
+
+**After live.** The affected case needs a paid re-read under salary_doc 1.7.0. That needs the owner's yes; it was not run.
+
+**OPEN owner rule.** An amount printed as household income on a parent declaration is read as the parent's gross income. Counting is unchanged by this fix; the owner should confirm or change that rule. *(A - S)*
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 

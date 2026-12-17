@@ -26,6 +26,7 @@ FIELD_WORDS = {
     'source_type': 'kind of STR proof',
     # salary slip
     'gross_income': 'gross income', 'net_income': 'net income', 'gross_income_ytd': 'year-to-date gross income',
+    'signed_date': 'signing date',   # TD-1457: a declaration form's Tarikh
     # EPF
     'employer_number': 'employer number', 'latest_balance': 'balance', 'last_contribution': 'last contribution',
     'monthly_contribution': 'monthly contribution', 'months_counted': 'months counted',

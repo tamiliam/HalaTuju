@@ -77,7 +77,12 @@ from .salary_voucher_dates import wage_line_month
 #                        the wage word is read the same; the words that refuse ("report", "audit" ...) act on the new path
 #                        only. When page 1 is itself a voucher, the NEWEST voucher page decides (`_decide_pages`): there the
 #                        served month can differ from 1.5.0's, which kept page 1. `vision.ocr` reads its later pages too.
-MODEL_VERSION = '1.6.0'
+#   1.7.0 (2026-12-17) — TD-1457 Part 1: the salary-slot read (`vision/schemas.py` SALARY_SLIP_SCHEMA / SALARY_SLIP_HINT,
+#                        now pinned here). On a declaration / akuan form "name" and "nric" are the SIGNER's (often only
+#                        the IC under the signature), never the student named in the body; a name not printed is left
+#                        empty; the signing date ("Tarikh") is read as `signed_date`. Payslips are read as before. The
+#                        scoring cascade in this file is unchanged.
+MODEL_VERSION = '1.7.0'
 
 #: #88 v2a: what joins the pages of a multi-page scanned read (`vision.ocr`, the kept text), in page order. A form feed
 #: on a line of its own; no single-page read and no text layer contains it. Only this model reads the pages; every other

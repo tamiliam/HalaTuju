@@ -79,7 +79,11 @@ MODELS = {
         'pins': [(f'{_G}/results_doc.py', '_any_token'),
                  (f'{_G}/results_doc.py', '_norm_fold_upper_alnum'),
                  (f'{_APP}/income_engine/utilities.py', '_RANGE_MAX_SPAN'),   # #88 v3a: a wage-line range (TD-807)
-                 (f'{_APP}/income_engine/utilities.py', '_RANGE_JOIN_RE')],   # #88 v4a: its range words
+                 (f'{_APP}/income_engine/utilities.py', '_RANGE_JOIN_RE'),    # #88 v4a: its range words
+                 # TD-1457 (1.7.0): the salary-slot read itself (the signer on a declaration, the signing date)
+                 (f'{_APP}/vision/schemas.py', 'SALARY_SLIP_SCHEMA'),
+                 (f'{_APP}/vision/schemas.py', 'SALARY_SLIP_HINT')]
+        + [(f'{_APP}/vision/warning_topics.py', n) for n in ('KEY', 'TOPICS')],   # the schema's warning-topic list
     },
     'electricity_doc': {
         'constant': (f'{_G}/electricity_doc.py', 'MODEL_VERSION'),
