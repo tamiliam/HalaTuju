@@ -149,17 +149,18 @@ def intended_role(target, *, open_only=False, invitations=None):
     return staff[0].role if staff else None
 
 
-def invitee_invitations(admins):
+def invitee_invitations(admins, *, strict=False):
     """TD-1017: `views_admin._invitations_grouped` for the rows whose label says nothing, the never-signed-in bare
     `member` rows `intended_role` reads invitations for; every other row reads its label, so ``.get(pk, [])`` is
     right for it. ONE query for a page, none when no such row is on it (the Staff list never lists one, the
     Reviewers list's budget is frozen). The Staff list, the Reviewers list and detail, the person page and (TD-1400)
-    its two write doors."""
+    its write doors. TD-1431: ``strict`` (a write door) gives None when the lookup fails, so the door refuses
+    rather than judge a bare invitee as a plain `member`; a list or the GET keeps the {} fallback."""
     bare = [a for a in admins if judged_by_invitation(a)]   # TD-1400 low 1: `intended_role`'s own test
     if not bare:
         return {}
     from .views_admin import _invitations_grouped   # lazy: views_admin re-exports this module
-    return _invitations_grouped(bare)
+    return _invitations_grouped(bare, strict=strict)
 
 
 def manageable_as_invited(caller, target, invitations=None, *, as_inviter=False):

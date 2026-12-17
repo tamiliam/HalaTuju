@@ -87,12 +87,16 @@ def _invitee_hidden(admin, target):
     return target.invitations.filter(audience='staff').exists()
 
 
-def _judged_as_invited(admin, target):
+def _judged_as_invited(admin, target, *, strict=False):
     """TD-1017: the manage fence with a never-signed-in bare invitee judged by the role it was INVITED to, as the People
     list (`manageable_as_invited`; `invitee_invitations` reads nothing for any other row). ``(manageable, invites)``.
-    TD-1400: ONE rule for the person page's GET and its two write doors (`_writable`)."""
+    TD-1400: ONE rule for the person page's GET and its write doors (`_writable`, `_table_reachable`). TD-1431:
+    ``strict`` (the write doors): a failed invitation lookup is not manageable; the GET keeps the {} fallback."""
     from apps.courses import public as courses_public
-    invites = courses_public.invitee_invitations([target]).get(target.pk, [])
+    grouped = courses_public.invitee_invitations([target], strict=strict)
+    if grouped is None:
+        return False, []
+    invites = grouped.get(target.pk, [])
     return courses_public.manageable_as_invited(admin, target, invites), invites
 
 
@@ -101,10 +105,23 @@ def _writable(admin, target):
     404 exactly where the GET does not serve the row as manageable: hidden (`_invitee_hidden`: a never-signed-in
     invitee is Invitations') or view-only (`_judged_as_invited`: a super's org-admin invitee for an org admin), so a
     write never answers a refusal that tells the caller the row exists. Never wider than the plain fence it replaced
-    (`manageable_as_invited` asks it first). The services' own refusals stay behind it as a second wall."""
-    if target is None or not _judged_as_invited(admin, target)[0]:
+    (`manageable_as_invited` asks it first). The services' own refusals stay behind it as a second wall (a row the
+    GET serves as manageable but not editable, revoked or a super's own, still gets the service's 400 / 403)."""
+    if target is None or not _judged_as_invited(admin, target, strict=True)[0]:
         return False
     return not _invitee_hidden(admin, target)
+
+
+def _table_reachable(admin, target, table):
+    """TD-1431: the team table door's fence (Add / Remove), TD-1400's sibling. `staff_tables_admin.may_act` first (its
+    lead and mentor branches unchanged: lead ruling Q4's own Reviewers seat, a mentor login), then the GET's two
+    invitee checks, which can only refuse: hidden from a caller without Invitations, and a bare invitee judged by its
+    invited role (the GET's view-only; a failed lookup refuses). So 404 wherever the GET is 404 or view-only for it."""
+    from .. import staff_tables_admin as sta
+    from apps.courses import public as courses_public
+    if target is None or not sta.may_act(admin, target, table) or _invitee_hidden(admin, target):
+        return False
+    return not courses_public.judged_by_invitation(target) or _judged_as_invited(admin, target, strict=True)[0]
 
 
 class AdminStaffPermissionsView(_AdminBase):
@@ -308,7 +325,8 @@ class AdminTeamTableView(_AdminBase):
     Only a super or an organisation admin knocks (who may edit permissions on Team today); a person the
     caller may not act on (`staff_tables_admin.may_act`: another organisation's, a fellow organisation
     admin, a super, a referral partner, a source user) is 404, never 403. The org admin may add or remove
-    THEMSELVES at Reviewers (lead ruling Q4). Never touches a sign-in; never emails. ``dry_run: true``
+    THEMSELVES at Reviewers (lead ruling Q4). TD-1431: a never-signed-in invitee is judged as the person page's GET
+    judges it (`_table_reachable`). Never touches a sign-in; never emails. ``dry_run: true``
     answers what the change WOULD do and refuses exactly as the write would."""
 
     def post(self, request, table):
@@ -330,7 +348,7 @@ class AdminTeamTableView(_AdminBase):
             return Response({'error': 'admin_id, and action add or remove, are required.',
                              'code': 'bad_request'}, status=status.HTTP_400_BAD_REQUEST)
         target = PartnerAdmin.objects.filter(pk=target_id).first()
-        if target is None or not sta.may_act(admin, target, table):
+        if not _table_reachable(admin, target, table):   # TD-1431: the person page GET's 404 / view-only, as TD-1400
             return Response({'error': 'Admin not found', 'code': 'not_found'},
                             status=status.HTTP_404_NOT_FOUND)
         dry_run = body.get('dry_run') is True

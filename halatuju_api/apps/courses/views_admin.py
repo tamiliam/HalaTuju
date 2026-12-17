@@ -172,15 +172,14 @@ class PartnerAdminMixin:
         return None, None, admin
 
 
-def _invitations_grouped(admins):
+def _invitations_grouped(admins, *, strict=False):
     """`{partner_admin_id: [Invitation, ...]}` (newest first) for a page of staff, in ONE query.
 
     Two multi-valued relations counted in one queryset multiply each other, and an invitation is
     multi-valued per admin (a superseded grant leaves its history behind). So this is fetched
     separately and joined in Python — the same discipline `_reviewer_workloads` documents. S6b-2c: the whole
     list per admin, so a table can judge a bare invitee by its intended role (`staff_fence.intended_role`)
-    with no query per row.
-    """
+    with no query per row. TD-1431: ``strict`` (the write doors) answers None, not {}, when the lookup fails."""
     try:
         from apps.scholarship import public as scholarship_public
         Invitation = scholarship_public.Invitation
@@ -191,7 +190,7 @@ def _invitations_grouped(admins):
         return out
     except Exception as exc:   # noqa: BLE001 — the staff table must render without it
         logger.warning('Could not load invitations for the staff list: %s', type(exc).__name__)
-        return {}
+        return None if strict else {}
 
 
 def _invitations_for(admins):

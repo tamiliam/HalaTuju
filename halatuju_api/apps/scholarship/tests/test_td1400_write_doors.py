@@ -166,6 +166,35 @@ class NoCallerGainsAWrite(_Base):
         self.assertDoors(self.viewer, self.own, 403)
 
 
+class ReviewFollowUps(_Base):
+    """Batch 72 review (TD-1431 item 2): the cases the matrix above did not name."""
+
+    def test_team_change_with_invitations_reaches_the_service_on_a_bare_invitee(self):
+        inviter = make_admin('reviewer', owning_org=self.org)
+        _set(self.lead, inviter, ['review', 'team.view', 'team.edit', 'invitations.view', 'invitations.edit'])
+        page = self.get(inviter, self.own)
+        self.assertEqual(page.status_code, 200)
+        self.assertTrue(page.json()['manageable'])
+        doors = self.doors(inviter, self.own)
+        self.assertEqual({r.status_code for r in doors.values()}, {400})   # the service's wall, not the fence's 404
+        self.assertEqual(doors['save'].json()['code'], 'not_editable')
+
+    def test_another_organisations_admin_is_404_on_every_door(self):
+        stranger = make_admin('org_admin', owning_org=make_org())
+        for target in (self.theirs, self.own, self.labelled):
+            with self.subTest(target=target.email):
+                self.assertEqual(self.get(stranger, target).status_code, 404)
+                self.assertDoors(stranger, target, 404)
+
+    def test_a_signed_in_reviewer_is_saved(self):
+        member = make_admin('reviewer', owning_org=self.org, email='td1400.in@example.test')
+        r = authed_client(self.lead).patch(f'{ADMINS}{member.pk}/permissions/',
+                                           {'permissions': ['review', 'team.view'], 'v2': True}, format='json')
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        self.assertTrue(r.json()['changed'])
+        self.assertIn('team.view', PartnerAdmin.objects.get(pk=member.pk).permissions)
+
+
 class OneTestForBothReads(_Base):
     """Review low 1: `intended_role` and the `invitee_invitations` preload read invitations for exactly the rows
     `judged_by_invitation` names, so the two cannot drift apart."""
