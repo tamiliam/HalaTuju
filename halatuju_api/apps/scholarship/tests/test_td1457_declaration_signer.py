@@ -239,3 +239,82 @@ class TheTaskHoldTests(SimpleTestCase):
         doc = SimpleNamespace(doc_type='salary_slip', vision_fields={'student_verdict': ''})
         with mock.patch('apps.scholarship.income_engine.student_income_proof_check', return_value=None):
             self.assertEqual(R._income_proof(doc, 'salary_slip'), 'pending')
+
+
+#: Review round 3 phase B: the held declaration's own coach code (never the "blurry, re-upload" words).
+CODE = 'declaration_signer_missing'
+
+
+def _decl(dt='salary_slip', seen='declaration', sv='ok', **fields):
+    vf = {'fields': fields, 'student_verdict': sv}
+    if seen:
+        vf['authenticity'] = {'doc_seen': seen}
+    return SimpleNamespace(doc_type=dt, application=SimpleNamespace(income_route='salary', income_earner=''),
+                           household_member='father', vision_fields=vf)
+
+
+def _identity_patches(ic_present=True):
+    """The real identity check reads the proof's own fields; its member and the earner's IC are patched."""
+    from contextlib import ExitStack
+    from apps.scholarship import income_engine
+    stack = ExitStack()
+    for target in (ic, income_engine):
+        stack.enter_context(mock.patch.object(target, '_proof_member', return_value='father'))
+    stack.enter_context(mock.patch.object(ic, '_member_ic_doc', return_value=None))
+    stack.enter_context(mock.patch.object(income_engine, '_member_ic_doc',
+                                          return_value=object() if ic_present else None))
+    stack.enter_context(mock.patch.object(ic, 'chain_verified_earner', return_value=False))
+    stack.enter_context(mock.patch('apps.scholarship.income_declaration.approval_missing', return_value=[]))
+    return stack
+
+
+HELD = dict(gross_income='RM900', signed_date=SIGNED)
+NAMELESS_PAYSLIP = dict(gross_income='RM2,000', period='Nov 2026')
+
+
+class TheHeldDeclarationSaysWhyTests(SimpleTestCase):
+    """Phase B: the held nameless self-declaration asks for the signer's name or IC; nothing else changes."""
+
+    def test_the_check_names_only_the_held_declaration(self):
+        with _identity_patches():
+            self.assertTrue(R.declaration_signer_missing(_decl(**HELD)))
+            self.assertFalse(R.declaration_signer_missing(_decl(seen='', **NAMELESS_PAYSLIP)))
+            self.assertFalse(R.declaration_signer_missing(_decl(nric=NRIC, signed_date=SIGNED)))
+            self.assertFalse(R.declaration_signer_missing(_decl('epf', **HELD)))
+            # A failed read keeps its own words (a clearer copy), and an unread one waits.
+            for sv in ('unreadable', 'incomplete', 'wrong_doc', '', 'review_manually'):
+                self.assertFalse(R.declaration_signer_missing(_decl(sv=sv, **HELD)), sv)
+
+    def test_the_document_coach_says_it_ahead_of_the_approval_and_ic_nudges(self):
+        from apps.scholarship.help_verdict import _help_income_proof
+        for ic_present, old in ((True, ''), (False, 'income_ic_needed')):
+            with _identity_patches(ic_present), \
+                    mock.patch('apps.scholarship.help_verdict.approval_coach', return_value=''):
+                self.assertEqual(_help_income_proof(_decl(**HELD)), CODE)
+                self.assertEqual(_help_income_proof(_decl(seen='', **NAMELESS_PAYSLIP)), old)
+
+    def test_the_cluster_coach_says_it(self):
+        from apps.scholarship.income_engine import advice
+        app = SimpleNamespace(income_route='salary')
+
+        def run(doc):
+            with _identity_patches(), \
+                    mock.patch.object(advice, '_cluster_docs',
+                                      side_effect=lambda a, m, dt: [doc] if dt == 'salary_slip' else []), \
+                    mock.patch.object(advice, '_member_ic_doc', return_value=SimpleNamespace(vision_run_at=None)), \
+                    mock.patch.object(advice, 'student_income_ic_check',
+                                      return_value={'name_status': 'match', 'readable': True}), \
+                    mock.patch('apps.scholarship.income_engine.freshness.slip_too_old_for_member',
+                               return_value=False):
+                return advice.income_cluster_advice(app, 'father')
+        self.assertEqual(run(_decl(**HELD)), CODE)
+        self.assertEqual(run(_decl(seen='', **NAMELESS_PAYSLIP)), '')        # as before: nothing to say
+
+    def test_the_code_has_guidance_a_fix_hint_and_a_vocabulary_entry(self):
+        from apps.scholarship import help_engine
+        from apps.scholarship.eval.replay import scrub, vocab  # noqa: F401 - registers the vocabulary
+        self.assertIn(CODE, help_engine.VERDICT_GUIDANCE)
+        hint = help_engine.VERDICT_FIX_HINT[CODE]
+        self.assertIn('name or IC number', hint)
+        self.assertIn('Never say the paper is blurry', hint)
+        self.assertTrue(scrub.is_code(CODE))

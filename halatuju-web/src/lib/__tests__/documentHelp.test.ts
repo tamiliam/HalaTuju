@@ -244,3 +244,18 @@ describe('request #87: bc_not_own', () => {
     expect(fb(ta)).not.toMatch(/அல்லது/)
   })
 })
+
+describe('TD-1457: declaration_signer_missing', () => {
+  const fb = (m: unknown) =>
+    (m as { scholarship: { docs: { help: { fallback: Record<string, string> } } } })
+      .scholarship.docs.help.fallback.declaration_signer_missing
+  it('is a coach verdict with fallback copy in en, ms and ta', () => {
+    expect(HELP_VERDICTS).toContain('declaration_signer_missing')
+    expect(fallbackKeyFor('declaration_signer_missing')).toBe('scholarship.docs.help.fallback.declaration_signer_missing')
+    for (const m of [en, ms, ta]) expect(fb(m)).toBeTruthy()
+  })
+  it('asks for the signer\'s name or IC number, never a clearer photo', () => {
+    expect(fb(en)).toMatch(/signer's name or IC number/)
+    expect(fb(en)).not.toMatch(/blurr|clearer/i)
+  })
+})

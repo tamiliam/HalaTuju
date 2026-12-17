@@ -42,6 +42,9 @@ _NOT_LOGIC = {
     'apps/scholarship/help_verdict.py:ic_pdf_verdict':
         'Words only: maps a stored PDF error code to a coach word (locked, refused, busy), else the plain '
         'word unreadable. Read by income_engine/advice for coach and help text, never by a band, fact or block.',
+    'apps/scholarship/resolution_doc_match.py:declaration_signer_missing':
+        'Words only (TD-1457): picks the coach word declaration_signer_missing for a held nameless '
+        'self-declaration. Read by income_engine/advice for coach and help text, never by a band, fact or block.',
 }
 
 #: Listed files whose OWN imports the walk does not follow, each for a reason.

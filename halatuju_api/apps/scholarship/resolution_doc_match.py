@@ -98,10 +98,25 @@ def _income_proof(doc, dt):
     sv = (getattr(doc, 'vision_fields', None) or {}).get('student_verdict', '')
     if sv in ('', 'review_manually'):
         return 'pending'
-    if sv in ('wrong_doc', 'unreadable', 'incomplete'):
+    if sv in _READ_FAILED:
         return 'unreadable'
     if _nameless_self_declaration(doc, dt, chk):
         return 'unreadable'
+
+
+#: A read that failed: the file holds as 'unreadable' and the student is asked for a clearer copy.
+_READ_FAILED = ('wrong_doc', 'unreadable', 'incomplete')
+
+
+def declaration_signer_missing(doc) -> bool:
+    """TD-1457 (review r3, phase B; the words only): True when ``_income_proof`` holds this file for one reason,
+    a self-declaration whose signer printed neither a name nor an IC (``_nameless_self_declaration``). The coach
+    then asks for the signer's name or IC (``declaration_signer_missing``), never a clearer copy. In
+    ``_income_proof`` only a failed read (``_READ_FAILED``) or that rule gives 'unreadable', so a failed read,
+    an unread file and a person clash keep their own words. The held 'unreadable' and the open task are unchanged."""
+    dt = getattr(doc, 'doc_type', '')
+    sv = (getattr(doc, 'vision_fields', None) or {}).get('student_verdict', '')
+    return dt == 'salary_slip' and sv not in _READ_FAILED and _income_proof(doc, dt) == 'unreadable'
 
 
 def _nameless_self_declaration(doc, dt, chk) -> bool:

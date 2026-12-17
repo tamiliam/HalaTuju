@@ -26,6 +26,7 @@ def income_cluster_advice(application, member):
       2. readable     — the IC could not be read;
       3. STR currency — the STR is stale / rejected (STR route);
       4. coherence    — a payslip / EPF / STR is a DIFFERENT person from the IC;
+         then a self-declaration held for no signer name or IC (TD-1457);
       5. missing IC   — proofs are uploaded but the earner's IC is not, so we can't confirm.
     Returns '' when the cluster is consistent (or empty)."""
     if not member:
@@ -72,6 +73,11 @@ def income_cluster_advice(application, member):
         sc = student_str_check(str_doc)
         if sc and 'mismatch' in (sc['name_status'], sc['nric_status']):
             return 'income_proof_person_mismatch'
+    # TD-1457 (review r3, phase B): a self-declaration held because its signer printed no name and no IC says so,
+    # not "blurry, upload again" (``resolution_doc_match.declaration_signer_missing``).
+    from ..resolution_doc_match import declaration_signer_missing
+    if any(declaration_signer_missing(p) for p in proofs):
+        return 'declaration_signer_missing'
     # Salary route: the salary slip is this earner's compulsory income PROOF — the document that
     # actually shows the income. If the IC is in and matches but the salary slip is still
     # missing, nudge it as the logical NEXT step, BEFORE the relationship doc (uploading a birth

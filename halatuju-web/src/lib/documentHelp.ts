@@ -54,6 +54,8 @@ export const HELP_VERDICTS = [
   'income_rel_doc_unreadable',
   // Request #87 — the birth certificate is a parent's OWN (its child is the parent on file).
   'bc_not_own',
+  // TD-1457 — a parent's self-declaration whose signer wrote neither a name nor an IC number.
+  'declaration_signer_missing',
   // STR document is out of date (older year / not approved) — STR is awarded annually.
   'str_not_current',
   // H9: the upload is one of our sample drawings (or stamped SAMPLE / CONTOH), not a real document.

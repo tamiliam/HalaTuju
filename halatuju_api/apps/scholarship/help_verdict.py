@@ -159,6 +159,9 @@ def _help_income_proof(doc):
         ((doc.application.income_earner or '').strip()
          if (doc.application.income_route or '') == 'str' else '')
     if member:
+        from .resolution_doc_match import declaration_signer_missing   # TD-1457 r3 B: before approval / IC nudges
+        if declaration_signer_missing(doc):
+            return 'declaration_signer_missing'
         return approval_coach(doc) if _member_ic_doc(doc.application, member) else 'income_ic_needed'
     return _FALLS_THROUGH      # no member: the old chain fell through to the generic checks
 

@@ -272,7 +272,7 @@
     "also_ok": []
   },
   "2026-12-17.1": {
-    "digest": "9d66b578197c0bb25aac5346479e7734089e3e14fe374459c5d8feae4d5c3978",
+    "digest": "1505500f07369c12b6810fc523cec94ef25c0fe71fa36fddda6c60d9d2d9c353",
     "note": "TD-1457 part 1 (batch 84, with salary_doc 1.8.0; review round 1 replaced this entry's earlier digest 894a0cdf, which was never live). The salary-slot reader now gives a self-declaration's signing date as signed_date, and income_engine/identity_checks.student_income_proof_check passes it on as the point signedDate. The date is read and served but used by nothing yet: no chip, band, freshness or verdict reads signedDate (the Date chip on a salary_slip still reads period only, and the student checklist filters signedDate out), so no answer changes against 2026-12-16.4. The no-name-and-no-IC task hold (resolution_doc_match._income_proof) sits outside this digest.",
     "also_ok": []
   }

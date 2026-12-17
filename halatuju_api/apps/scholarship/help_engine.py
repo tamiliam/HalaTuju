@@ -78,6 +78,8 @@ VERDICT_GUIDANCE = {
     # REQUIRED document — the application cannot be submitted until it is uploaded.
     'income_proof_needed': "the earner's identity card is in and matches, but their salary slip — the document that actually shows the household income on the salary route — has not been uploaded yet, so it is the logical next step (it comes before the relationship document)",
     'income_doc_needs_approver': "this informal income document (a letter, an informal payslip or a declaration form) has not been signed and stamped by an approver (or shows no issuing body), so it cannot count yet — it needs to be confirmed by someone such as the employer, ketua kampung, penghulu or headmaster, then uploaded again",
+    # TD-1457: a parent's self-declaration whose signer wrote neither a name nor an IC number proves nobody's income.
+    'declaration_signer_missing': "this income declaration form does not show the name or IC number of the parent who signed it, so we cannot tell whose income it declares (the photo itself is not the problem)",
     'income_ic_needed': "an income document has been uploaded for this household member, but that person's identity card (IC/MyKad) has not been uploaded yet — and it is required, so the application cannot be completed until it is added; we use it to confirm the income document really belongs to that person",
     # The earner's IC is in and matches the income document, but the relationship-proof
     # document (a birth certificate for a mother, a guardianship letter for a guardian) is
@@ -221,6 +223,11 @@ VERDICT_FIX_HINT = {
         'source of truth.'
     ),
     'income_doc_needs_approver': ('Kindly ask them to have the document signed and stamped by an approver (e.g. the employer, ketua kampung, penghulu or headmaster) and upload it again. Do NOT suggest it is fake or doubt the amount.'),
+    'declaration_signer_missing': (
+        'Give ONE cause and ONE action. Cause: the declaration form does not show the signer\'s name or IC number. '
+        'Action: ask the parent who signs it to add their name or IC number, then upload it again. Never say '
+        'the paper is blurry or unclear, and do NOT doubt the amount or ask for a different document.'
+    ),
     'income_ic_needed': (
         'They added an income document for this household member but not that person\'s IC yet. '
         'Tell them to upload THAT person\'s MyKad (use the exact family member and income document '

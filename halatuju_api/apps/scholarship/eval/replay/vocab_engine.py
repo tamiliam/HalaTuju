@@ -1,7 +1,8 @@
 """The R2 code vocabulary, part 2 (see `vocab`): snake_case literals of the engine modules of v3.1.0 AND
 main, generated once on 2026-11-14. Regenerating it is a reviewed change, never a run-time step.
 Added by review since: TD-1163 (2026-12-16), the slip IC reasons of ``slip_ic_match`` and the chip code, and the
-record keys ``slip_ic_reader``, ``slip_ic_source`` and ``nric_reason``."""
+record keys ``slip_ic_reader``, ``slip_ic_source`` and ``nric_reason``; TD-1457 (2026-12-17), the coach code
+``declaration_signer_missing``."""
 from . import scrub
 
 scrub.register_codes((
@@ -128,6 +129,7 @@ scrub.register_codes((
     'decided_by_email',
     'decided_by_name',
     'decision_note',
+    'declaration_signer_missing',
     'declared_backed',
     'declared_evidenced',
     'declared_form',
