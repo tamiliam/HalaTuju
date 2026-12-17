@@ -175,7 +175,8 @@ MODELS = {
             ('names', 'name_match'), ('names', '_split_glued_markers'), ('names', 'canonical_name_tokens'),
             ('schemas', '_STR'), ('schemas', '_enum'), ('semester_read', 'MAX_PAGES'),
             ('semester_read', 'MEDIA_RESOLUTION'), ('semester_read', 'cgpa_text'),
-            ('field_extraction', '_read_higher_results'))],
+            ('field_extraction', '_read_higher_results'))]
+        + [(f'{_APP}/higher_results.py', 'HINT')],   # TD-1456 (1.3.0): page 1's read instructions, which decide its CGPA
     },
     'offer_parse': {
         'constant': (f'{_APP}/offer_parse.py', 'PARSER_VERSION'),

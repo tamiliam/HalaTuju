@@ -36,7 +36,7 @@ from .semester_read import MAX_PAGES, MEDIA_RESOLUTION, cgpa_text
 
 logger = logging.getLogger(__name__)
 
-HIGHER_PAGES_VERSION = '1.2.0'
+HIGHER_PAGES_VERSION = '1.3.0'
 STAMP_KEY = 'higher_pages_read'
 #: The call runs inside the upload request (120 s worker limit): one try per model, two tries at most. The
 #: second goes to the next model of the cascade, after a short wait when the service itself failed.
@@ -91,9 +91,10 @@ LEFT_EMPTY_NOTE = ('No CGPA was taken from the later pages of this file, because
 _GOES_ON = frozenset('SAMBUNGAN SAMB CONTINUED CONTINUATION CONT'.split())
 
 
-def add_later_pages(ex, data, content_type):
+def add_later_pages(ex, data, content_type, profile_ic=''):
     """``ex`` (page 1's AI read) with the latest cumulative CGPA its later pages print. The same object,
-    untouched, for a photo, a one-page file and a failed read. Never raises."""
+    untouched, for a photo, a one-page file and a failed read. Never raises. ``profile_ic`` = the student's
+    VERIFIED IC or '' (`_own_pages`)."""
     from ..pdf_pages import pdf_page_count
     fields = ex.get('fields')
     if ex.get('error') or not isinstance(fields, dict) or not data or not _v._is_pdf(content_type, data):
@@ -104,7 +105,7 @@ def add_later_pages(ex, data, content_type):
     if not in_file:         # page 1 was read, so the file opens: the count failed, and there may be more pages
         return _later_pages_result(ex, fields, _later_pages_stamp(0, doubts=['pages_not_counted']))
     try:
-        return _add_later_pages(ex, fields, data, in_file)
+        return _add_later_pages(ex, fields, data, in_file, profile_ic)
     except Exception:
         logger.warning('higher_pages: later pages not read; page 1 stands', exc_info=True)
         return _later_pages_result(ex, fields, _later_pages_stamp(in_file, doubts=['failed']))
@@ -115,7 +116,7 @@ def _later_pages_stamp(in_file, **over) -> dict:
             'cgpa_may_not_be_latest': False, 'doubts': [], 'refused': [], 'calls': [], **over}
 
 
-def _add_later_pages(ex, fields, data, in_file):
+def _add_later_pages(ex, fields, data, in_file, profile_ic=''):
     pages = _shown_pages(in_file)
     pngs = _page_pngs(data, pages, in_file)
     unsure, pages = len(pngs) < len(pages), pages[:len(pngs)]
@@ -123,8 +124,8 @@ def _add_later_pages(ex, fields, data, in_file):
     entries = {}
     if len(pngs) > 1:
         entries, stamp['calls'] = _ask(pngs, pages, in_file)
-    read = _own_pages(fields, entries)
-    stamp['refused'] = [{'page': p.number, 'why': p.why} for p in read if p.number > 1 and p.why]
+    read = _own_pages(fields, entries, profile_ic)
+    stamp['refused'] = [{'page': p.number, 'why': p.why, 'field': p.field} for p in read if p.number > 1 and p.why]
     chosen = next((p for p in reversed(read) if p.clean and not p.why), None)
     first = _page_1_figure(fields)
     if chosen and chosen.number == 1 and first.clean and first.figure == chosen.figure:
@@ -154,7 +155,7 @@ class _Page(NamedTuple):
     """One page of the second call's answer. ``why`` = why it is not a page of our document ('' = it is).
     ``clean`` = it prints one CGPA under a label that names the student's own cumulative average. ``silent`` = it
     prints no cumulative figure at all. Neither = a figure is there that cannot be used; ``figure`` is its number
-    when that much is readable, else None."""
+    when that much is readable, else None. ``field`` = the NAME of the field that refused it (never its value)."""
     number: int
     entry: dict
     why: str
@@ -163,6 +164,7 @@ class _Page(NamedTuple):
     clean: bool
     silent: bool
     term: Term
+    field: str = ''
 
 
 def _page(number, entry, why='') -> _Page:
@@ -345,36 +347,44 @@ def _entries(answer, pages):
     return {p: out.get(n) for n, p in enumerate(pages, 1)}, ''
 
 
-def _own_pages(fields, entries) -> list:
+def _own_pages(fields, entries, profile_ic='') -> list:
     """The `_Page` of every page the call answered for, page 1 first. The stored name decides whose document it
-    is; the second call's own reading of page 1 counts only when there is none."""
+    is; the second call's own reading of page 1 counts only when there is none. TD-1456: ``profile_ic`` (the
+    student's VERIFIED IC, or '') stands in for page 1's IC ONLY when page 1 prints none: a later page that prints
+    it goes on from page 1, one that prints another IC is another student's. It vouches for the IC alone: a name
+    that differs still refuses, and so does a student number, institution, programme or title page 1 lacks."""
     if not entries:
         return []
     first = entries.get(1)
     stored, printed = _entry_text(fields, 'candidate_name'), _entry_text(first, 'student_name')
     student = stored or printed
     known = {**(first or {}), 'stored_institution': fields.get('institution'), 'stored_title': fields.get('exam')}
+    if _id_text({'nric': profile_ic}, 'nric') and not _id_text(first, 'nric'):
+        known['profile_nric'] = profile_ic
     kind = str(fields.get('results_kind_detected') or '') or _kind(known)
-    away = ''                                           # why a nameless page cannot simply go on from the last
+    away, away_field = '', ''                           # why a nameless page cannot simply go on from the last
     if printed and not _same_person(printed, student):
-        away = 'another_student'
+        away, away_field = 'another_student', 'student_name'
     elif first is None or _state(first, 'page_kind') != 'results':
-        away = 'page_1_not_settled'
+        away, away_field = 'page_1_not_settled', 'page_kind'
     out, before = [_page(1, first, away)], 1
     for number in sorted(n for n in entries if n > 1):
         entry = entries[number]
-        if number > before + 1:
-            away = away or _NOT_SHOWN
+        if number > before + 1 and not away:
+            away, away_field = _NOT_SHOWN, ''
         before = number
         page = _page(number, entry)
         if entry is not None and _state(entry, 'page_kind') == 'blank' and page.silent:
             continue
-        why = _why_not_ours(entry, known, student, kind) or _page_number_does_not_fit(number, entry, known)
+        why, field = _why_not_ours(entry, known, student, kind)
+        if not why:
+            why = _page_number_does_not_fit(number, entry, known)
+            field = 'printed_page' if why else ''
         if not why and away and not _entry_text(entry, 'student_name') and not (
                 away == _NOT_SHOWN and _linked(number, entry, known)):
-            why = away
-        away = why
-        out.append(page._replace(why=why))
+            why, field = away, away_field
+        away, away_field = why, field
+        out.append(page._replace(why=why, field=field))
     return out
 
 
@@ -398,37 +408,41 @@ def _page_number_does_not_fit(number, entry, first) -> str:
     return 'nothing_to_compare' if printed - (start or 1) > number - 1 else ''
 
 
-def _why_not_ours(entry, first, student, kind) -> str:
-    """Why ``entry`` is not proved to be a page of ``student``'s document, the one ``first`` opens, or ''.
-    Every name, number, title, institution and programme the page prints must be the one page 1 prints. A
-    matching number never excuses another name, and the officer's name read as the student's is another name."""
+def _why_not_ours(entry, first, student, kind) -> tuple:
+    """``(why, field)``: why ``entry`` is not proved to be a page of ``student``'s document, the one ``first``
+    opens, and the NAME of the field that shows it; ``('', '')`` when it is. Every name, number, title,
+    institution and programme the page prints must be the one page 1 prints. A matching number never excuses
+    another name, and the officer's name read as the student's is another name."""
     if entry is None:
-        return 'not_answered'
+        return 'not_answered', ''
     if _state(entry, 'page_kind') != 'results':
-        return 'another_document'
+        return 'another_document', 'page_kind'
     other = _kind(entry)
     if other == 'spm' or (other and kind and other != kind):
-        return 'another_document'
-    ids = [(_id_text(entry, k), _id_text(first, k)) for k in ('nric', 'student_no')]
-    if any(a and b and a != b for a, b in ids):
-        return 'another_student'
+        return 'another_document', 'kind'
+    ids = [(k, _id_text(entry, k), _id_text(first, k) or _id_text(first, f'profile_{k}'))
+           for k in ('nric', 'student_no')]
+    differs = next((k for k, a, b in ids if a and b and a != b), '')
+    if differs:
+        return 'another_student', differs
     name = _entry_text(entry, 'student_name')
     if _state(entry, 'student_name_state') != ('read' if name else 'not_printed') and not (
             name and _state(entry, 'student_name_state') == 'not_printed'):
-        return 'name_not_legible'
+        return 'name_not_legible', 'student_name'
     if not student:
-        return 'another_student' if name else 'nothing_to_compare'
+        return ('another_student' if name else 'nothing_to_compare'), 'student_name'
     if name and not _same_person(name, student):
-        return 'another_student'
-    if any(a and not b for a, b in ids) and not any(a and a == b for a, b in ids):
-        return 'nothing_to_compare'
+        return 'another_student', 'student_name'
+    unmatched = next((k for k, a, b in ids if a and not b), '')
+    if unmatched and not any(a and a == _id_text(first, k) for k, a, _b in ids):    # page 1's own, never the profile's
+        return 'nothing_to_compare', unmatched
     for key, stored in (('institution', 'stored_institution'), ('programme', ''), ('title', 'stored_title')):
         printed, known = _id_text(entry, key), [k for k in (_id_text(first, key), _id_text(first, stored)) if k]
         if printed and not known:
-            return 'nothing_to_compare'
+            return 'nothing_to_compare', key
         if printed and printed not in known and not (key == 'title' and _shorter_title(entry, first)):
-            return 'another_document'
-    return ''
+            return 'another_document', key
+    return '', ''
 
 
 def _shorter_title(entry, first) -> bool:

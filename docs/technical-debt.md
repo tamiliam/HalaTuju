@@ -872,6 +872,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1245** - The cockpit payload serves keys that no screen reads - low
 - **TD-1246** - Ask kind 'human' is handled by four readers but never created - low
 - **TD-1247** - The intake snapshot's form_data is always empty - low
+- ~~**TD-1456** - A Malay-layout diploma transcript's CGPA (HPNM) at the top of page 2 is never read - medium~~
 - **TD-1248** - A document re-read overwrites the old read with no copy kept - medium
 - **TD-1249** - One semester slip was paid for twice in the 6 Dec re-read; its pass mark was lost between runs - low
 
@@ -13088,6 +13089,16 @@ Owner ruling the same day (`docs/decisions.md`, commit 46bb69f35): "confirm it a
 ### [TD-1249] One semester slip was paid for twice in the 6 Dec re-read; its pass mark was lost between runs - low
 
 **Raised 17 Dec 2026 (found by the SEM-00 pre-flight; found, not fixed).** The 6 Dec runs used pass `reextract_2026_12_semester`. Doc 1780 was read at 09:03 (execution dz8k9) and again at 12:18 (execution fbzjq), because its pass mark from the first run was gone by the second. Cost is small (one Gemini call), but a lost pass mark means a re-run can pay twice for every document. **Fix:** find what clears the pass mark between runs (a later write to the same row, or a re-upload path), add a test that a second run of the same pass skips a document read by the first. *(A - S)*
+
+### [TD-1456] A Malay-layout diploma transcript's CGPA (HPNM) at the top of page 2 is never read - Medium - FIXED (2026-12-17, batch 83)
+
+**Raised 2026-12-17, from a reported case (made-up figures here).** A two-page diploma transcript, "TRANSKRIP AKADEMIK (PROVISIONAL)", ends each semester with PURATA NILAIAN MATA (PNM, that semester's figure) and HIMPUNAN PURATA NILAIAN MATA (HPNM, the cumulative one). The last graded semester's totals spill onto the top of page 2; the final semester is industrial training with no grades. The true CGPA (HPNM 3.41) stood on page 2, and the CGPA chip showed red "not shown". The stored stamp: page 1 gave no CGPA, page 1's institution was empty and page 1 printed only the student's name; page 2 was refused "nothing_to_compare". Two causes: the page-1 instructions did not name HPNM as the CGPA, and a page 2 that prints an IC page 1 lacks could never be linked to page 1. *(A - S)*
+
+**Fixed 2026-12-17 (batch 83).** (1) The page-1 instructions in `apps/scholarship/higher_results.py` (`HINT`) now name HPNM and Himpunan Purata Nilaian Mata as the CGPA, say a PNM without "Himpunan" is one semester's figure and never the CGPA, and say to take the latest semester that prints one. (2) `vision/field_extraction._read_higher_results` passes the applicant's profile IC to `higher_pages.add_later_pages`, only when `nric_verified` is true (before that the profile IC is editable free text). `_own_pages` uses it ONLY when page 1 prints no IC: a later page that prints the same IC goes on from page 1; one that prints another IC is refused as another student's. The profile IC vouches for the IC alone: a different name, or a student number, institution, programme or title page 1 lacks, is still refused, as before. (3) Each refused page in the `higher_pages_read` stamp now also names the field that blocked it (`field`, the field's NAME, never its value), so the next case shows why at once. Versions: higher_pages 1.2.0 to 1.3.0 (its pins now include the page-1 instructions); verdict_engine 2026-12-16.4 and results_doc 1.42.0 gain an also_ok entry (instructions and the IC hand-over only; no verdict rule changed). Tests: `apps/scholarship/tests/test_td1456_hpnm_page2.py`; `test_higher_pages.py` (refused entries carry the field); `test_higher_pages_sweep.py` (the identity sweep runs again with a verified profile IC, and a foreign page is still never stored). The Malay layout is NOT added to `poly_diploma_parse.py`.
+
+**After live (owner's yes; a paid re-read).** The affected case needs a paid re-read of its transcript once this is live; it was not run. If its page 2 was refused on institution, programme or title rather than the IC, this fix alone will not cure it; the new `field` in the stamp will show which.
+
+**Open, owner decision.** Whether a later page may be linked on an institution, programme or title that page 1 does not print. Options: (a) keep refusing, as now; (b) accept it only when the page prints the verified profile IC. Not decided; nothing built.
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 

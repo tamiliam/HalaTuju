@@ -34,15 +34,17 @@ def named(number, cgpa='', name=STUDENT, **over):
 
 
 def read(entries, *, pages=2, cgpa='3.55', label=HPNM, data=None, content_type='application/pdf', exact=None,
-         warnings=(), name=STUDENT, text='TRANSKRIP AKADEMIK DIPLOMA', retry=None, institution=''):
+         warnings=(), name=STUDENT, text='TRANSKRIP AKADEMIK DIPLOMA', retry=None, institution='', profile=None):
     """``(ex, calls)`` of `_read_higher_results`: page 1's read is the given one, the later call answers
-    ``entries`` (a list of page entries, or the seam's raw answer); ``retry`` = what a second try answers."""
+    ``entries`` (a list of page entries, or the seam's raw answer); ``retry`` = what a second try answers;
+    ``profile`` = the applicant's profile (``nric``, ``nric_verified``), none by default."""
     first = {'fields': {'candidate_name': name, 'exam': 'TRANSKRIP AKADEMIK', 'cgpa': cgpa,
                         'cgpa_label': label if cgpa else '', 'institution': institution, 'results': [{'subject': 'UJIAN REKAAN', 'grade': 'A'}]},
              'warnings': list(warnings), 'error': ''}
     answer, again = ({'pages': a, '_model': 'test-model'} if isinstance(a, list) else a for a in (entries, retry))
     data = data or (text_pdf([f'PAGE {n}' for n in range(1, pages + 1)]))
-    doc = SimpleNamespace(doc_type='higher_results', content_type=content_type)
+    doc = SimpleNamespace(doc_type='higher_results', content_type=content_type,
+                          application=SimpleNamespace(profile=profile))
     fetch = mock.Mock(return_value=data)
     with mock.patch(_SEAM, side_effect=[answer, again or answer] if not isinstance(answer, Exception) else answer) as seam, \
             mock.patch('time.sleep'), \
@@ -271,7 +273,7 @@ class ReviewRound1(SimpleTestCase):
         for first, stored in ((named(1, '3.55', **poly), ''), (named(1, '3.55'), 'POLITEKNIK REKAAN')):
             ex, _ = read([first, other], institution=stored)
             self.check(ex, '3.55', 'page_1', True)
-            self.assertEqual(ex[hp.STAMP_KEY]['refused'], [{'page': 2, 'why': 'another_document'}])
+            self.assertEqual(ex[hp.STAMP_KEY]['refused'], [{'page': 2, 'why': 'another_document', 'field': 'institution'}])
 
     def test_f3_a_failed_second_call_keeps_the_stored_later_figure(self):
         stored = {**read([named(1, '3.55'), page(2, '3.10')])[0], 'student_verdict': 'ok'}
@@ -310,7 +312,7 @@ class ReviewRound1(SimpleTestCase):
         for entries in (both, nameless, wrong_state):
             ex, _ = read(entries)
             self.check(ex, '3.55', 'page_1', True)
-            self.assertEqual(ex[hp.STAMP_KEY]['refused'], [{'page': 2, 'why': 'another_student'}])
+            self.assertEqual(ex[hp.STAMP_KEY]['refused'], [{'page': 2, 'why': 'another_student', 'field': 'student_name'}])
 
     def test_f6_a_later_figure_is_used_or_flagged_never_dropped(self):
         for label in ('C.G.P.A.', 'P.N.G.K.', 'P. N. G. K'):

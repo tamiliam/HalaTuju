@@ -260,11 +260,14 @@ def _empty_answer_failed(ex):
 def _read_higher_results(doc, ocr, image_fn):
     """Higher results (`higher_results.extract`). OCR-11: an all-empty AI answer is a failed read (the
     routing detection `results_kind_*` is not a field). Its own definition so the model register can pin it.
-    An AI read saw page 1 only: a PDF's later pages give the latest cumulative CGPA (`higher_pages`)."""
+    An AI read saw page 1 only: a PDF's later pages give the latest cumulative CGPA (`higher_pages`). TD-1456:
+    the profile IC goes with them only once it is VERIFIED (locked to her MyKad); until then she may still type it."""
     shown = []
     ex = _higher_extract(doc, ocr, lambda: shown.append(image_fn()) or shown[-1], _v.extract_document_fields)
     if shown and ex.get('capture') == 'ai':
-        ex = add_later_pages(ex, shown[-1], doc.content_type)
+        profile = getattr(getattr(doc, 'application', None), 'profile', None)
+        ic = str(getattr(profile, 'nric', '') or '') if getattr(profile, 'nric_verified', False) is True else ''
+        ex = add_later_pages(ex, shown[-1], doc.content_type, profile_ic=ic)
     return _empty_answer_failed(ex) if ex.get('capture') == 'ai' else ex
 
 

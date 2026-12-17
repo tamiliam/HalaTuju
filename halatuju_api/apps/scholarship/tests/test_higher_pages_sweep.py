@@ -88,14 +88,15 @@ class Sweep:
         for p in self.patches:
             p.stop()
 
-    def case(self, first, entries, truth, *, in_file=0, plain=False):
+    def case(self, first, entries, truth, *, in_file=0, plain=False, profile_ic=''):
         """``first`` = page 1's own read (cgpa, label); ``truth`` = the figure the document proves, '' for none.
-        ``plain`` = a clean, ordinary document: it must be stored with no flag."""
+        ``plain`` = a clean, ordinary document: it must be stored with no flag. ``profile_ic`` = the verified IC."""
         self.count.return_value = in_file or len(entries)
         answer = entries if isinstance(entries, dict) else {'pages': [e for e in entries if e], '_model': 'test'}
         self.seam.return_value = answer
         fields = {'candidate_name': ME, 'exam': TITLE, 'institution': '', 'cgpa': first[0], 'cgpa_label': first[1], 'results': [{}]}
-        out = hp.add_later_pages({'fields': fields, 'warnings': [], 'error': ''}, b'pdf', 'application/pdf')
+        out = hp.add_later_pages({'fields': fields, 'warnings': [], 'error': ''}, b'pdf', 'application/pdf',
+                                 profile_ic=profile_ic)
         got = out['fields']['cgpa'], out['fields']['cgpa_label']
         flag = bool({hp.NOT_LATEST_NOTE, hp.LEFT_EMPTY_NOTE} & set(out['warnings']))
         self.cases += 1
@@ -199,15 +200,17 @@ class TheInvariant(SimpleTestCase):
                 mine = False not in facts and kind == 'results'
                 second = entry(2, page_kind=kind, student_name=name, student_name_state=state, nric=ic, student_no=no, institution=inst,
                                programme=course, title=title, printed_page=shows, cgpa='3.10', cgpa_label=label, cgpa_state='read')
-                for bare in (False, True):      # page 1 prints everything about itself, or the name alone
+                # page 1 prints everything about itself, or the name alone; the verified profile IC (TD-1456) may
+                # stand in for page 1's missing IC and must never let a foreign page in
+                for bare, profile_ic in ((False, ''), (True, ''), (True, MY_IC)):
                     head = entry(1, student_name=ME, student_name_state='read', cgpa='3.55', cgpa_label='PNGK', cgpa_state='read')
                     if not bare:
                         head.update(nric=MY_IC, student_no=MY_NO, institution=POLY, programme=COURSE, title=TITLE, printed_page='1')
-                    sweep.case(('3.55', 'PNGK'), [head, second], '3.10' if mine else '3.55',
+                    sweep.case(('3.55', 'PNGK'), [head, second], '3.10' if mine else '3.55', profile_ic=profile_ic,
                                plain=mine and not bare and label == 'PNGK' and state in ('read', 'not_printed') and bool(
                                    name or state == 'not_printed') and shows in ('', '2'))
         # A foreign page may never be stored, and one that carries a figure is never passed over in silence.
-        self.finish(sweep, 30000)
+        self.finish(sweep, 45000)
 
     #: The 60,000 random files are ONE seeded stream, run as four quarters so that xdist can spread them over
     #: workers (a method is the unit it spreads). Every test draws the whole stream from the same seed, in the same

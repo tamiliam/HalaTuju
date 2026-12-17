@@ -47,8 +47,10 @@ HINT = (' This is a Malaysian post-SPM results document — an STPM results slip
         'an Asasi / Foundation transcript, or a Diploma transcript. Read: "candidate_name" = the '
         'student\'s full name; "exam" = the document\'s own title exactly as printed (e.g. "SIJIL '
         'TINGGI PERSEKOLAHAN MALAYSIA 2025" or "KEPUTUSAN PEPERIKSAAN PROGRAM MATRIKULASI"); '
-        '"cgpa" = the CUMULATIVE grade point average (PNGK / CGPA) as a number like 3.67, or '
-        'empty if none is printed — never a one-semester PNG / GPA; "cgpa_label" = the label '
+        '"cgpa" = the CUMULATIVE grade point average (PNGK / CGPA / HPNM / HIMPUNAN PURATA NILAIAN MATA) '
+        'as a number like 3.67, or empty if none is printed — never a one-semester PNG / GPA, and a PNM / '
+        'PURATA NILAIAN MATA without "HIMPUNAN" is one semester\'s figure, never the CGPA; when several '
+        'semesters print one, take the LATEST semester that prints one; "cgpa_label" = the label '
         'printed beside that number exactly as printed (e.g. PNGK, CGPA, CUMULATIVE GPA); "institution" = the college / university, if printed; '
         '"results" = one {subject, grade} per subject row with the LETTER grade exactly as printed '
         '(A, A-, B+ …) — subject NAME only, no code. Ignore MUET lines and watermark text.')
@@ -143,7 +145,6 @@ def _is_institution_noise(warning) -> bool:
     a warning that goes on to say anything else (a mismatch, another field, cropping) is kept."""
     w = str(warning or '').strip()
     return not _SECOND_CLAUSE.search(w) and bool(_NO_INSTITUTION.match(w))
-
 
 
 def _exact_read(doc, text, words):
@@ -296,7 +297,6 @@ def _college_read(fields, read) -> str:
 
 def _stpm_exam_year(fields) -> str:
     """The STPM sitting year off a read: the exact read's ``exam_year``, else a year in an STPM title."""
-    import re
     year = str(fields.get('exam_year') or '').strip()
     if re.fullmatch(r'20\d{2}', year):
         return year

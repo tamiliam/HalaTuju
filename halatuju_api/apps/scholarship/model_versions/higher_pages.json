@@ -15,5 +15,10 @@
     "also_ok": [
       {"digest": "242abda3fc44bd87cf981cf0bf23f8956d03b2c2d6a7ab65f501327f88ebe654", "note": "Later-pages CGPA housekeeping (2026-12-12, commit 07ef0cad3, unshipped): four private helpers in vision/higher_pages.py and vision/higher_page_order.py got unique names, and halatuju/ai_registry.py gained the row higher_pages_read. Names only; the code in each helper is the same, so no answer can move."}
     ]
+  },
+  "1.3.0": {
+    "digest": "75e6ed8cf58527b80373607806ae6960925b488e5fb179e8f21d2685a9edf736",
+    "note": "TD-1456 (batch 83, 2026-12-17). Page 1's read instructions (higher_results.HINT, now pinned here) name HPNM and HIMPUNAN PURATA NILAIAN MATA as the CGPA; a PNM without HIMPUNAN is one semester's figure and never the CGPA; the latest semester that prints one is taken. The student's IC goes to the later-pages read only once it is verified (nric_verified) and only when page 1 prints no IC: a later page that prints that IC goes on from page 1, one that prints another IC is another student's. A name that differs still refuses, and so do an institution, programme or title page 1 does not print. Each refused page in the stamp now names the field that refused it (its name, never its value).",
+    "also_ok": []
   }
 }
