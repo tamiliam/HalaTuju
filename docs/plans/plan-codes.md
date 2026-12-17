@@ -23,7 +23,7 @@ Every plan has a unique 3-letter code. Sprint IDs are `CODE-NN` (see the Sprint 
 | OCR | `docs/plans/ocr-first-roadmap.md` | open (already numbered OCR-NN; OCR-14 and the lane switches left) |
 | SEM | `docs/plans/2026-12-01-semester-results-build.md` | done (SEM-01 built; SEM-00 re-read ran 6 Dec 2026, confirmed 17 Dec; follow-ups TD-1248, TD-1249) |
 | BUM | `docs/plans/2026-10-28-bumi-and-islamic-coverage-roadmap.md` | open (sprints A to F2 live; later steps unconfirmed; branch sprint-a-bumi-data has one unmerged commit) |
-| HOS | `docs/plans/2026-11-07-higher-owed-spm-only.md` | unclear (branch fix-higher-owed-spm has 2 unmerged commits) |
+| HOS | `docs/plans/archive/2026-11-07-higher-owed-spm-only.md` | done (the fix landed on main in 4c950f88a, 7 Nov 2026; the leftover draft branch fix-higher-owed-spm was deleted 17 Dec, owner ok) |
 | RPL | `docs/plans/2026-11-13-a5-replay-owner-steps.md` | parked (replay built in R1 and R2; owner confirmed 17 Dec 2026 that R3 was never run, no step done; runs only on a fresh owner yes; read by test_replay_harness.py) |
 | CON | `docs/plans/2026-12-11-contract-activation-plan.md` | in build on the laptop; keeps its own names until it closes |
 | MEN | `docs/plans/2026-12-11-s6e-s6f-mentoring-plan.md` | in build on the laptop; keeps its own names until it closes |
