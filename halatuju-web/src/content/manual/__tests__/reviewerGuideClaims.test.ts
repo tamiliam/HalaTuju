@@ -43,3 +43,8 @@ test('FAQ + Guide: plain reporting date and grey-row words are pinned (batch 73)
   expect(f).toMatch(/A <strong>grey<\/strong> row \(no tick, no cross\) means we could not read one side/)
   expect(read('role-reviewer.tsx')).toMatch(/a grey row \(no tick, no cross\) means the page gave nothing usable/)
 })
+
+test('FAQ + Guide: under a red Type a plain reporting date stays plain (TD-1440)', () => {
+  expect(read('faq-reviewer-later.tsx')).toMatch(/Reporting date status chip \(green or amber\) go grey, a plain date stays plain/)
+  expect(read('basics-four-checks.tsx')).toMatch(/Reporting date status chip \(green or amber\) grey, leaves a plain date plain/)
+})

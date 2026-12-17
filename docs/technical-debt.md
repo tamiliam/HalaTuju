@@ -865,6 +865,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1238** - Family and income facts kept as JSON lists inside the application and profile tables - medium
 - ~~**TD-1385** - The reviewer Guide still names a "Not read" row and a "Wrong card" chip that the screens no longer show - low (docs)~~ **FIXED (2026-12-17, batch 64).**
 - ~~**TD-1420** - Three small gaps in the batch 64 help text (reporting date, grey-row test, pronoun) - low~~ **FIXED (2026-12-17, batch 73).**
+- ~~**TD-1440** - The reviewer FAQ and Guide say a red Type greys a Reporting date chip, but a plain date stays plain - low (docs)~~ **FIXED (2026-12-17, batch 78).**
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -13041,6 +13042,10 @@ Owner ruling the same day (`docs/decisions.md`, commit 46bb69f35): "confirm it a
 ### [TD-1420] Three small gaps in the batch 64 help text (reporting date, grey-row test, pronoun) - low - FIXED (2026-12-17, batch 73)
 
 **Raised and fixed 2026-12-17 (batch 73; three lows a reviewer found in batch 64).** (1) The FAQ Reporting date answer left out the plain-date case: when the letter shows a date that is not an official summons, the chip is a plain date, grey with no tick (`doc_chips_offer.py:_q3_reporting_date_state`, status `unknown`, kind `plain`). One sentence added to `faq-reviewer-later.tsx`. (2) The Guide test now pins the grey-row words (Guide and FAQ). (3) The TD-917 note said "she"; it now says "the student". Test: `reviewerGuideClaims.test.ts`.
+
+### [TD-1440] FAQ red-Type sentence should say a plain reporting date stays plain - low - FIXED (2026-12-17, batch 78)
+
+**Raised and fixed 2026-12-17 (batch 78; a low from the batch 73 review).** The FAQ (`faq-reviewer-later.tsx`) and the Guide (`basics-four-checks.tsx`) said a red Type turns a Reporting date chip grey. The code greys only a status chip (green or amber); a plain date (kind `plain`) stays plain (`doc_chips_offer.py:offer_rows`, the `kind == 'fact'` branch). Both sentences now say so. Test: `reviewerGuideClaims.test.ts`.
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 

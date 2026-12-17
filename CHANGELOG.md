@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### docs: Batch 78 - TD-1440 red Type and a plain reporting date (2026-12-17, help text only)
+
+- Screen change: yes (help text only). The reviewer FAQ and Guide now say a red Type greys a Reporting date status chip (green or amber) but a plain date stays plain. English only. Test pinned in the Guide claims test.
+
 ### docs: Batch 73 - TD-1420 three lows from batch 64 (2026-12-17, help text only)
 
 - Screen change: yes (help text only). The reviewer FAQ Reporting date answer now says a non-official date shows as a plain date, grey with no tick. The Guide test pins the grey-row words. The TD-917 note says "the student". English only: the Guide and FAQ are not in the translation files.

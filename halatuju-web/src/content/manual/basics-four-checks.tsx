@@ -142,7 +142,7 @@ export const basicsFourChecks: ManualChapter = {
         to compare it with (so the pill reads <strong>Check</strong> unless another chip is red). It is grey, with no symbol, when the issuer prints no IC on its letters: that is
         not a fault. <strong>Pathway</strong> is green when the course is the student&rsquo;s choice, amber when it
         differs or when the letter replaces an earlier offer for another course (the Checks panel shows the course it
-        switched from), grey when there is nothing to compare, and never red. A red Type turns Pathway and a Reporting date chip grey, and leaves Name and IC No with their own colours.
+        switched from), grey when there is nothing to compare, and never red. A red Type turns Pathway and a Reporting date status chip (green or amber) grey, leaves a plain date plain, and leaves Name and IC No with their own colours.
         <strong> Reporting date</strong> is green only when the letter carries an official registration summons;
         otherwise it is the plain date, and amber when the letter shows none. A letter not read yet shows Name, IC No, Pathway and Reporting date grey
         (a Type chip still shows once the genuineness check has spoken) and the pill reads <strong>Unread</strong> (<strong>Check</strong> when an amber Type chip shows); a red
