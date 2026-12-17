@@ -165,7 +165,9 @@ def supersede_on_upload(application, doc, request_code='', member='', *, late_re
     so each superseded item re-arms its "New document" notice (`staff_notifications.student_answered`:
     one row per item, the holder only, nothing before the first submit). Returns the count.
     ``late_read`` (a busy IC read again by the sweep, audit fix 1.1b) leaves a decline made after the file was sent:
-    her later word stands."""
+    her later word stands. A parent-IC question is answered only by the IC on file for every person it names
+    (TD-1104): the mother's untagged STR card never replaces a decline about the father."""
+    from .ic_question_people import IC_PEOPLE_CODES, another_card_named
     from .results_requests import answers
     qs = application.resolution_items.filter(status='resolved', kind='doc', params__has_key='declined_reason')
     qs = qs.filter(code=request_code) if request_code else qs.filter(doc_type=doc.doc_type)
@@ -173,6 +175,8 @@ def supersede_on_upload(application, doc, request_code='', member='', *, late_re
     for item in qs:
         item_member = ((item.params or {}).get('household_member') or '').strip()
         if item_member and member and item_member != member:
+            continue
+        if item.source == 'system' and item.code in IC_PEOPLE_CODES and another_card_named(application, item, doc):
             continue
         if not answers(doc, item):
             continue

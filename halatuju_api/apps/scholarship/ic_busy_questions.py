@@ -66,9 +66,8 @@ def held_open(application, item, tickets) -> bool:
 
 def names_another(application, item, doc) -> bool:
     """The question names a person whose IC is not this file (an untagged card is the STR earner's own)."""
-    from .income_engine.identity_checks import _member_ic_doc
-    cards = [_member_ic_doc(application, m) for m in (item.params or {}).get('members') or ()]
-    if any(card is None or card.pk != doc.pk for card in cards):
+    from .ic_question_people import another_card_named
+    if another_card_named(application, item, doc):
         return True
     wanted = ((item.params or {}).get('household_member') or '').strip()      # an officer's question says it so
     if not wanted or doc.doc_type != 'parent_ic' or (doc.household_member or '').strip():

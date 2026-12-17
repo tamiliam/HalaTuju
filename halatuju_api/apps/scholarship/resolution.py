@@ -7,8 +7,9 @@ docs/scholarship/verification-verdict-plan.md).
 ``source='system'`` ResolutionItem per (application, code), created once and
 auto-resolved the moment its code leaves ``verdict.unresolved`` (e.g. the student
 uploads the STR letter → the income gap clears → the ticket closes). It never
-re-nags an answered item and never touches officer-raised items. The one re-ask is the
-student's own deletion of the document (``after_document_deleted``, TD-079).
+re-nags an answered item and never touches officer-raised items. The re-asks are the
+student's own deletion of the document (``after_document_deleted``, TD-079) and a parent-IC
+question for a person it never named (``ic_question_people``, TD-1104).
 
 ``CODE_TO_TICKET`` maps the *ticketable* verdict codes → ``{fact, kind, doc_type}``.
 Codes NOT in the map are deliberately excluded from the student queue (confirmed
@@ -30,6 +31,7 @@ from .family_asks import family_raise_is_silent   # family list P2: an old case'
 from .genuineness.offer_issuers import hold_for_officer, officer_must_close, release_not_checked_holds
 from .income_open_reason import CARD_ONLY     # request #90: a reason for the officer's card, never an ask
 from .ic_busy_questions import asked_since, held_open, names_another, without_busy     # 1.1b: a busy IC
+from .ic_question_people import IC_PEOPLE_CODES, another_card_named, follow_ic_people     # TD-1104
 from .income_str_ownership import hold_if_str_unmatched, str_upload_unmatched
 from .higher_results import TICKETS as _HIGHER_TICKETS, match_verdict as _higher_match_verdict  # S3a
 from . import recent_letter
@@ -181,6 +183,7 @@ def sync_resolution_items(application):
       - already-resolved system items             → left as-is (no re-nag; a document
         DELETION re-opens its own ticket — ``after_document_deleted``, TD-079)
       - an IC question of a person whose IC we were too busy to open → neither asked nor closed (1.1b)
+      - a parent-IC question names the people the check flags now (``ic_question_people``, TD-1104)
       - officer items                             → untouched
 
     **Check 2 gate:** student-facing queries only exist AFTER the student submits
@@ -224,6 +227,8 @@ def sync_resolution_items(application):
                 raised_student_visible.add(code)
         except IntegrityError:
             pass  # created concurrently by another request — fine
+    # TD-1104: a parent-IC question names its people now (adds, drops, closes, or opens again for a new one).
+    raised_student_visible |= follow_ic_people(application, existing, wanted, may_ask)
 
     for code, item in existing.items():
         # ONLY verdict-derived tickets (codes in CODE_TO_TICKET) auto-resolve when their gap
@@ -424,6 +429,9 @@ def resolve_doc_items_for_upload(application, doc, *, this_person_only=False):
             if item_member and upload_member and item_member != upload_member:
                 continue
             if this_person_only and (names_another(application, item, doc) or asked_since(item, doc)):
+                continue
+            # TD-1104: a parent-IC question closes only on the IC on file for every person it names.
+            if item.source == 'system' and item.code in IC_PEOPLE_CODES and another_card_named(application, item, doc):
                 continue
             # V2 (#4): CRITERION-AWARE for income_doc_stale — re-check recency before clearing, so a fresh
             # but STILL-stale salary slip can't silence the "send a current one" ask (the gap persists).

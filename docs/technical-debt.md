@@ -741,7 +741,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1101** - The Django admin saves any IC number with no age or date check - low
 - **TD-1102** - A minor's consent can pass with the guardian's IC unread - medium
 - **TD-1103** - An unread IC can take the place of a good one - medium
-- **TD-1104** - The unreadable-IC question is one per case, not one per person - low
+- ~~**TD-1104** - The unreadable-IC question is one per case, not one per person - low - FIXED (2026-12-17, batch 81)~~
 - **TD-1105** - Some words still call a busy IC unreadable or missing - low
 - **TD-1106** - A late IC read does not move the income route - low
 - **TD-1107** - Rare orders of events around a late IC read - low
@@ -12370,9 +12370,11 @@ Numbered 2026-12-15 (was TD-NEW-vircle-old-logs-ic-prefix).
 
 (Was TD-NEW-unread-ic-replaces-good-ic.) **Raised 14 Dec 2026 (audit fix sprint 1, part 1.1 reviews; seen by reading, not reproduced unless said; not changed).** A new IC that fails at Google (our fault) can replace a good live one. The busy case is fixed (`promotion.py`); this one is not. Also: a parent IC uploaded under the wrong member can supersede that member's good card; a good IC sent for an officer's request sits in another request slot, so it does not protect against a later unread copy sent without one; a kept-out IC that waits for its second opinion is never re-read. **Fix:** one rule, "an unread or wrong-person IC never takes the place of a good one".
 
-### [TD-1104] The unreadable-IC question is one per case, not one per person - low
+### [TD-1104] The unreadable-IC question is one per case, not one per person - low - FIXED (2026-12-17, batch 81)
 
 (Was TD-NEW-ic-ask-one-per-case.) **Raised 14 Dec 2026 (audit fix sprint 1, part 1.1 reviews; seen by reading, not reproduced unless said; not changed).** `earner_ic_unreadable` is one question per case. If it names the mother and the father's IC later proves bad, the father is not added, and the mother's good card closes it. On upload the matcher ignores `params.members`, so one parent's good IC can close the other's question. A late untagged card of the STR earner can replace a decline about the other parent (`optional_asks.supersede_on_upload` has no such check). **Fix:** one question per person.
+
+**FIXED (2026-12-17, batch 81).** Still one row per case (the unique constraint stays, no migration); its people live in `params`: `members` (named now) and the new `asked_members` (everyone ever named). New `ic_question_people.py`, called from `resolution.sync_resolution_items` for `earner_ic_missing` and `earner_ic_unreadable`: an open question names whoever the income check flags now, plus a named person whose IC read is still owed; it adds a person only at the asking stage and not on a card-only line, and adding one tells the student again; with nobody left it closes. A question closed by the system or the student opens again for a person it never named (never one declined, waived, or closed by an officer by hand). The upload matcher (`resolve_doc_items_for_upload`), the late read (`ic_busy_questions.names_another`) and `optional_asks.supersede_on_upload` act only when the file is the IC on file for every person named (`another_card_named`). No verdict, chip, eligibility or officer decision moves. Tests: `test_ic_question_per_person.py`; `test_ic_busy_questions.py` WhoseQuestion now expects a Google-failed father to join the open question.
 
 ### [TD-1105] Some words still call a busy IC unreadable or missing - low
 
