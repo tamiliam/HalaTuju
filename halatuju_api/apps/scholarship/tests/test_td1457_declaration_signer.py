@@ -4,8 +4,9 @@ signature. The reader takes the SIGNER as "name" / "nric" on a self-declaration 
 own income, first person); a LETTER in which someone else confirms the earner's income (employer / HR, ketua
 kampung / penghulu, a department, an EA form) is still read as the earner, never the signing official. The
 signing date ("Tarikh") is read as "signed_date" and served as the point 'signedDate', but no chip, band or
-freshness rule reads it (the document-age rule waits for the owner). A paper that shows neither a name nor an IC
-holds the Action-Centre task. A normal payslip is read and chipped as before.
+freshness rule reads it (the document-age rule waits for the owner). A SELF-declaration (scored as a declaration,
+with a signing date) that shows neither a name nor an IC holds the Action-Centre task (narrowed in review round 3:
+any other nameless payslip or EPF read closes it, as on main). A normal payslip is read and chipped as before.
 
 These are prompt-wording and rule tests: they cannot prove what Gemini answers (that needs a paid read, which
 was not run). Every value here is invented (no real name, IC number or document text)."""
@@ -183,24 +184,51 @@ class TheSigningDateIsNotUsedTests(SimpleTestCase):
         self.assertIsNone(freshness._salary_period_age_months({'signed_date': '12/11/2026'}, TODAY))
 
 
-def _upload(**check):
-    doc = SimpleNamespace(doc_type='salary_slip', vision_fields={'student_verdict': 'ok'})
-    c = {'name': '', 'nric': '', 'name_status': 'no_ref', 'nric_status': 'no_ref', 'points': []}
-    c.update(check)
-    with mock.patch('apps.scholarship.income_engine.student_income_proof_check', return_value=c):
-        return R._income_proof(doc, 'salary_slip')
+SIGNED = '12/11/2026'
+
+
+def _task(dt='salary_slip', seen='declaration', **fields):
+    """The Action-Centre check on a read file, through the real identity check (``_check``'s patches)."""
+    vf = {'fields': fields, 'student_verdict': 'ok'}
+    if seen:
+        vf['authenticity'] = {'doc_seen': seen}
+    doc = SimpleNamespace(doc_type=dt, application=object(), vision_fields=vf)
+    with mock.patch.object(ic, '_proof_member', return_value='father'), \
+            mock.patch.object(ic, '_member_ic_doc', return_value=None), \
+            mock.patch.object(ic, 'chain_verified_earner', return_value=False), \
+            mock.patch('apps.scholarship.income_declaration.approval_missing', return_value=[]):
+        return R._income_proof(doc, dt)
 
 
 class TheTaskHoldTests(SimpleTestCase):
-    """Review round 1: a paper that shows neither a name nor an IC proves nobody's income; it holds the task."""
+    """Review round 3: only a nameless SELF-declaration holds the task (payslip slot, scored as a declaration,
+    a signing date read, no name and no IC). Every other nameless read closes it, as on main."""
 
-    def test_no_name_and_no_ic_holds_the_task(self):
-        self.assertEqual(_upload(), 'unreadable')
-        self.assertEqual(_upload(name='  ', nric=' '), 'unreadable')
+    def test_a_nameless_self_declaration_holds_the_task(self):
+        self.assertEqual(_task(gross_income='RM900', signed_date=SIGNED), 'unreadable')
+        self.assertEqual(_task(name='  ', nric=' ', signed_date=SIGNED), 'unreadable')
 
-    def test_an_ic_alone_or_a_name_alone_still_closes_it(self):
-        self.assertIsNone(_upload(nric=NRIC))                    # the signer's IC under the signature
-        self.assertIsNone(_upload(name='SAMPLE EARNER'))
+    def test_a_self_declaration_with_an_ic_or_a_name_closes_it(self):
+        self.assertIsNone(_task(nric=NRIC, signed_date=SIGNED))          # the signer's IC under the signature
+        self.assertIsNone(_task(name='SAMPLE EARNER', signed_date=SIGNED))
+
+    def test_a_nameless_payslip_is_as_on_main(self):
+        self.assertIsNone(_task(seen='', gross_income='RM2,000', period='Nov 2026'))
+        self.assertIsNone(_task(seen='payslip', gross_income='RM2,000'))
+        self.assertIsNone(_task(seen='informal', gross_income='RM900'))
+
+    def test_a_nameless_epf_or_kwsp_read_is_as_on_main(self):
+        self.assertIsNone(_task('epf', seen='', avg_monthly_contribution='RM110.00', statement_date='31/10/2026'))
+        self.assertIsNone(_task('epf', seen='', latest_balance='RM5,000.00'))      # a KWSP app screenshot
+        # Even a stray signing date and a declaration score never hold an EPF read: payslip slot only.
+        self.assertIsNone(_task('epf', seen='declaration', signed_date=SIGNED))
+
+    def test_a_nameless_declaration_without_a_signing_date_is_as_on_main(self):
+        self.assertIsNone(_task(gross_income='RM900'))
+
+    def test_a_signing_date_on_a_non_declaration_is_as_on_main(self):
+        self.assertIsNone(_task(seen='payslip', signed_date=SIGNED))
+        self.assertIsNone(_task(seen='', signed_date=SIGNED))
 
     def test_no_income_context_is_unchanged(self):
         doc = SimpleNamespace(doc_type='salary_slip', vision_fields={'student_verdict': 'ok'})

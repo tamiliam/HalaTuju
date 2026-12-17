@@ -571,9 +571,8 @@ class TestDocMatchVerdict(_Base):
 
     def test_salary_slip_read_ok(self):
         doc = self._doc('salary_slip', vision_fields={'fields': {'name': 'X'}, 'student_verdict': 'ok'})
-        # The real check always returns the read name and IC; with neither the task holds (TD-1457).
         with patch('apps.scholarship.income_engine.student_income_proof_check',
-                   return_value={'name': 'X', 'nric': '', 'name_status': 'match', 'nric_status': 'match'}):
+                   return_value={'name_status': 'match', 'nric_status': 'match'}):
             self.assertEqual(doc_match_verdict(doc), 'ok')
 
     # V2 (#3): a NON-OFFICIAL offer must not resolve an official-offer request; 'unknown' defers.

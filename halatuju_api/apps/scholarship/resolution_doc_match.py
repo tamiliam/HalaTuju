@@ -100,10 +100,23 @@ def _income_proof(doc, dt):
         return 'pending'
     if sv in ('wrong_doc', 'unreadable', 'incomplete'):
         return 'unreadable'
-    # TD-1457 (review r1): a paper that shows neither a name nor an IC proves nobody's income (a declaration
-    # whose signer printed neither), so both checks read "no reference" and nothing is red. Hold the task.
-    if chk and not (chk.get('name') or '').strip() and not (chk.get('nric') or '').strip():
+    if _nameless_self_declaration(doc, dt, chk):
         return 'unreadable'
+
+
+def _nameless_self_declaration(doc, dt, chk) -> bool:
+    """TD-1457 (review r3): a SELF-declaration whose signer printed neither a name nor an IC proves nobody's
+    income (both checks read "no reference", so nothing is red); it holds the task. All four must hold: the
+    payslip slot, scored as a declaration, a signing date read (the reader gives one only on a
+    self-declaration), and no name and no IC. Any other nameless payslip, EPF or KWSP read is unchanged."""
+    if dt != 'salary_slip' or not chk:
+        return False
+    if (chk.get('name') or '').strip() or (chk.get('nric') or '').strip():
+        return False
+    if not any(p.get('key') == 'signedDate' for p in chk.get('points') or ()):
+        return False
+    from .income_declaration import is_declaration
+    return is_declaration(doc)
 
 
 def _str(doc, dt):
