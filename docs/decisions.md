@@ -1,5 +1,38 @@
 # Architectural Decisions — HalaTuju
 
+## 2026-12-17 - Old-plan sweep: 18 owner rulings (said by the owner in the station session, 17 Dec 2026)
+
+| Ruling | Decision |
+|---|---|
+| AID-1 | Bake-off first, eval-only; a door only if a model wins; the bake-off needs the owner's yes to spend |
+| AID-2 | Log a TD for the January price rise (TD-1250); the owner checks or raises the AI Studio spend cap before 1 Jan |
+| INC-1 | INC-06 goes into CK2-12 (+2 lines); INC-10 after CK2-13 |
+| INC-2 | Newer rules win (GOP-03, UNT-06); INC-11's STR-household bullet removed; INC-12 without the tap signal |
+| INC-3 | Drop INC-13 and INC-14 |
+| OFR-1 | S7 split into OFR-07a and OFR-07b |
+| OFR-2 | TD-1248 first |
+| OCR-1 | Paid 34-doc re-check on the live genuineness path after v3.2.0, before CK2-25 and TD-1162 |
+| OCR-2 | The owner spot-checks the 7 docs, then OCR-16 gets a prompt sprint or is dropped |
+| LRN-1 | Only the LL2b phone check is still open |
+| LRN-2 / RPL-2 | Park the replay lens (LRN-00) until 40+ decided cases on one engine version |
+| RPL-1 | Drop the A5 report; the file stays as the owner runbook for LRN-00 |
+| OTS-1 | One joint column drop (OTS-02 with TD-226 / TD-084) after v3.2.0 |
+| OTS-2 | The owner runs the 2 SQL steps (default first, `DROP COLUMN IF EXISTS` later) |
+| APX-1 | Build the export from the 14 Dec 49-column file |
+| APX-2 | Delivered as a private Download link, never by email |
+| PRL/SPN-1 | Drop SPN-05c and PRL-08 (SPN-05a became TD-1255) |
+| PRL-2 | Decide PRL-02c after UNT-11 |
+
+- Plan files and codes updated in the same change; see `docs/plans/plan-codes.md`.
+
+## 2026-11-28 - Income approval: D4 to D10 (recorded late, 17 Dec 2026)
+
+- **Owner, 28 Nov 2026, "approve income":** D2 = A; D3 replaced by three tiers; D4 to D10 = A. This entry was missing; it is added here so the INC plan has its source.
+
+## 2026-12-17 - The 19 Nov "one human feed for the reader" (read_wrong) entry is superseded
+
+- The `read_wrong` reader feed is gone since F3 (30f3037b2). `fail_reasons.py` codes are now proof_missing, document_false, documents_differ, interview_differs, other.
+
 ## 2026-12-15 - Gopal 2.0: what Gopal may see, and unknown documents (owner 1A, 2A)
 
 - **Owner, 15 Dec 2026, reply "1A yes. 2. A."** Source: Owner, in a planning session.

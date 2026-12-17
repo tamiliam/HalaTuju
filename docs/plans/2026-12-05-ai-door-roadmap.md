@@ -1,4 +1,9 @@
-# AI door roadmap: one door, many models (APPROVED by owner, 5 Dec 2026)
+# AI door roadmap: one door, many models (APPROVED by owner, 5 Dec 2026; UPDATED and PARKED 17 Dec 2026)
+
+**Status, 17 Dec 2026 (owner rulings, said by the owner in the station session):** parked until after
+v3.2.0. The order changes: the US$3 text bake-off (AID-03) runs FIRST as an eval-only tool, with no
+door behind it. The door (AID-01, AID-02) is built only if a model beats Gemini in that bake-off. This
+replaces the 5 Dec order "door first". The bake-off still needs the owner's yes to spend, at run time.
 
 ## Sprint IDs (standard of 17 Dec 2026)
 
@@ -6,13 +11,58 @@ Plan code `AID` (see `docs/plans/plan-codes.md`). IDs are permanent; the old nam
 
 | ID | Goal | Status | Commit |
 |---|---|---|---|
-| AID-01 | AD1 the door, Gemini only, no behaviour change | planned (no code found 17 Dec) |  |
-| AID-02 | AD2 the OpenRouter adapter, built and switched off | planned |  |
-| AID-03 | AD3 bake-off tool and the text-job test | planned |  |
-| AID-04 | AD4 switch the text jobs that won | planned |  |
-| AID-05 | AD5 document reads | planned (only if the owner asks after AID-04) |  |
+| AID-03 | AD3 bake-off tool and the text-job test (eval-only, runs FIRST) | planned, parked till after v3.2.0; owner yes to spend US$3 at run time |  |
+| AID-01 | AD1 the door, Gemini only, no behaviour change | planned, parked; built only if a model wins the bake-off; no code found 17 Dec |  |
+| AID-02 | AD2 the OpenRouter adapter, built and switched off | planned, parked; only if a model wins |  |
+| AID-04 | AD4 switch the text jobs that won | planned, parked; only if a model wins |  |
+| AID-05 | AD5 document reads | planned (only if the owner asks after AID-04; needs a NEW owner ruling that replaces the 28 Oct 2026 ruling, see below) |  |
 
 Old name -> new ID: AD1 -> AID-01; AD2 -> AID-02; AD3 -> AID-03; AD4 -> AID-04; AD5 -> AID-05.
+
+## Update, 17 Dec 2026 (owner rulings AID-1 and AID-2; review of the same day)
+
+- **AID-1 (order).** Run the AID-03 bake-off first, as an eval-only caller with the US$3 cap. Build the
+  door only if some model beats Gemini. If nothing wins, AID-01 and AID-02 are not needed (about 11 h
+  of high-risk Opus work saved). The eval tools already build or patch their own clients
+  (`eval/offer_fresh_read.py:589`, `eval/slip_s5_gate.py:373`), so the bake-off needs no door.
+- **AID-2 (January price).** The Gemini bill about doubles on 1 Jan. Gemini 4 Hydrogen has the SAME
+  standard price ($1.50 / $7.50), so there is nothing cheaper to switch to. The real risk is the
+  AI Studio monthly spend cap: on 24 Nov it returned 429 on every model and stopped all reads, and
+  Guna 2.0 leans on that cap as its only guard. Logged as a TD (see `technical-debt.md`, the TD
+  raised on 17 Dec for the January price rise). The owner checks or raises the cap for January, from
+  a December-spend estimate times about 2, before 1 Jan. No door is needed for this.
+- **Facts corrected by the 17 Dec review.**
+  1. 2.5 is NOT gone. The genuineness checks (ic, results_doc QR/crest, supporting_doc, sample_stamp)
+     still call `FLASH_25_CASCADE` (gemini-2.5-flash, then 2.5-flash-lite) whenever
+     `GENUINENESS_MODEL` is unset (`genuineness/ai_model.py:111-115`, `:159-164`;
+     `profile_engine.py:52-56`). It is unset on live (OCR-16 is dormant). AID-01 must carry
+     `FLASH_25_CASCADE` and the `ai_model.ask` path byte for byte. `_FLASH_25` is pinned in the ic
+     and supporting_doc digests (`model_table.py:16`).
+  2. Six production files build a Google client, not five: `gemini.py:112/114`,
+     `profile_engine.py:151`, `vision/gemini_read.py:125` (it builds its own `genai.Client`, it does
+     not borrow one), `report_engine.py:373`, `generate_stpm_headlines.py:92`,
+     `map_course_careers.py:91`.
+  3. Tests and eval tools patch `google.genai.Client` globally (`tests/ai_outage_support.py:48`,
+     `eval/offer_s4_dry_run.py:124`, `eval/offer_fresh_gemini.py:253`). The door must keep the lazy
+     `from google import genai; genai.Client(...)` lookup, or those patches stop working silently.
+- **Clashes.** GOP-04 (`gopal.look`) and GUN-06 (`guna_check`) both call the existing seam
+  `vision._call_gemini_json(..., models=(one,))`; AID-01 keeps that name and signature, so neither
+  needs rework. The real collision is `halatuju/ai_registry.py`, which sits in 5 model digests:
+  GUN-06 adds `guna_check`, GUN-08 removes `answer_relevance`, TD-1162 changes the ic digest, and
+  AID-01 rewrites the patterns. **AID-01 never runs or merges beside GUN-06, GUN-08 or TD-1162**;
+  the second to merge rebases and takes the next versions.
+- **AID-02 additions.** (a) No detector watches text jobs today, so "the outage alert counting
+  OpenRouter failures" is new work. `services/outage.py` and `read_retry` look only at document
+  reads, so an OpenRouter 402 or 429 cannot reach the health light; drop the planned
+  "OpenRouter credit-out does not raise the Gemini wording" test (it guards a path that cannot
+  happen). (b) With Gemini as the fallback, an empty OpenRouter balance would fail over SILENTLY and
+  the cost would move unseen: record and count every fallback, with a test. (c) With `zdr: true`,
+  OpenRouter can refuse a model it cannot route to a ZDR host: check its answer (status and wording)
+  against the current OpenRouter docs when AID-02 is built, and sort it as OUR error, never as
+  `model_rejected_document` (`read_errors.py:55-67`).
+- **AID-05.** The owner ruled on 28 Oct 2026 "No, not now": no second company reads student
+  documents (TD-399, parked; `decisions.md`, 28 Oct 2026). AID-05 needs a fresh owner ruling that
+  replaces that one, not just "the owner asks".
 
 Owner decision, 5 Dec 2026 (option A): build ONE provider-neutral "AI door" that can call Gemini
 directly or any model through OpenRouter. Test OpenRouter models first on text jobs that carry NO
@@ -36,7 +86,8 @@ model for each job.
 
 ## Where we are tied to Google today
 
-Six places build a Google client: `vision/gemini_read._call_gemini_json` (structured document
+Six places build a Google client (the `genai.Client(...)` lines are listed in the 17 Dec update
+above): `vision/gemini_read._call_gemini_json` (structured document
 reads), `profile_engine._call_gemini_text` (prose), `gemini.generate_text` (contracts, sponsor
 terms, apply copy, request triage), `reports/report_engine.py` (counsellor report, with an OpenAI
 fallback), and the two batch commands `map_course_careers` and `generate_stpm_headlines`.
@@ -117,14 +168,18 @@ editing it needs version bumps.
 
 ## Order and why
 
-AD1 first: it is the riskiest (every AI read moves) and gives nothing visible, so it must be proved
-identical before anything new rides on it. AD2 adds the new road while it is still closed. AD3 is
-where the value shows. AD4 is small. AD5 waits for evidence.
+Order from 17 Dec 2026: AID-03 first (eval-only, nothing goes live, owner yes to spend). If no model
+beats Gemini, stop: AID-01, AID-02 and AID-04 are not built. If one wins: AID-01 next (the riskiest,
+every AI read moves, so it must be proved identical before anything rides on it), then AID-02, then
+AID-04. AID-05 waits for evidence and a new ruling. Nothing starts before v3.2.0.
 
-Total: 4 sprints planned (AD1-AD4), about 17 hours of build plus owner steps; AD5 later.
+(The 5 Dec order was AD1, AD2, AD3, AD4: door first. Replaced by owner ruling AID-1.)
+
+Total: 4 sprints planned (AD1-AD4), about 17 hours of build plus owner steps if a model wins; the
+bake-off alone is about 4 h; AD5 later.
 
 ## Not in this arc
 
-- The January price rise of Gemini 3.8 Flash is a separate item (log a TD; decide whether to move
-  the cascade to Gemini 4 Hydrogen or stay).
+- The January price rise of Gemini 3.8 Flash is a separate item, logged as a TD on 17 Dec 2026. It is
+  a spend-cap check for the owner, not a model move (Hydrogen costs the same).
 - Any change to prompts, schemas or what a job asks.

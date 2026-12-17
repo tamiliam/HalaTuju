@@ -9,21 +9,22 @@ Every plan has a unique 3-letter code. Sprint IDs are `CODE-NN` (see the Sprint 
 | GOP | `docs/plans/2026-12-15-gopal-2-roadmap.md` | approved, not started |
 | GUN | `docs/plans/2026-12-16-guna-2-roadmap.md` | approved, not started |
 | FAQ | `docs/plans/2026-12-16-student-faq-roadmap.md` | approved, not started |
-| PRL | `docs/plans/2026-07-26-programme-layer-roadmap.md` | parked (trigger: a second programme runs; PRL-02, PRL-08 left) |
-| SPN | `docs/plans/2026-07-27-sponsor-module-roadmap.md` | parked (trigger: sponsor cluster picked up; SPN-05 left) |
-| MPA | `docs/plans/2026-07-28-multi-programme-applications-roadmap.md` | parked (trigger: a second programme is close; MPA-02 to MPA-04 left) |
-| OTS | `docs/plans/2026-10-07-org-timing-settings-roadmap.md` | open (OTS-02 left) |
-| OFR | `docs/plans/2026-11-01-offer-letter-exact-read-roadmap.md` | open (S7 and S8 left; sprint IDs not added yet because branch offer-read-s1-rebased edits this file) |
-| APX | `docs/plans/2026-11-14-applicants-export-roadmap.md` | open (planned; owner: wait for the freeze to end) |
-| LRN | `docs/plans/2026-11-18-learning-loop-roadmap.md` | open (LRN-08 standing cycle and LRN-00 owner steps left) |
-| AID | `docs/plans/2026-12-05-ai-door-roadmap.md` | open (approved 5 Dec, not started) |
+| PRL | `docs/plans/2026-07-26-programme-layer-roadmap.md` | parked (routing, reviewer scoping and bursary_e2e done; PRL-02c decided after UNT-11; PRL-08 dropped, owner 17 Dec 2026) |
+| SPN | `docs/plans/2026-07-27-sponsor-module-roadmap.md` | SPN-01 to SPN-04 done; SPN-05a is TD-1255; SPN-05b and SPN-05c dropped (owner 17 Dec 2026). Plan file not yet moved to archive (see report) |
+| MPA | `docs/plans/2026-07-28-multi-programme-applications-roadmap.md` | parked (trigger: a second organisation is onboarded; re-ask TD-353, owner 6 Oct 2026; MPA-01 done) |
+| OTS | `docs/plans/2026-10-07-org-timing-settings-roadmap.md` | open (OTS-01 done; OTS-02 merged with the TD-226 / TD-084 drop, one joint change after v3.2.0; owner runs 2 SQL steps) |
+| OFR | `docs/plans/2026-11-01-offer-letter-exact-read-roadmap.md` | open (OFR-01 to OFR-06 done; OFR-07a and OFR-07b planned, TD-1248 first; OFR-08 a small change; branch offer-read-s1-rebased discarded, not deleted) |
+| APX | `docs/plans/2026-11-14-applicants-export-roadmap.md` | open (planned; build from the 14 Dec 49-column file, private Download link; after v3.2.0 and the contract and lifecycle work) |
+| LRN | `docs/plans/2026-11-18-learning-loop-roadmap.md` | open (LRN-01 to LRN-07 done; LRN-08 standing cycle; LRN-00 replay lens parked until 40+ cases; only the LL2b phone check open) |
+| AID | `docs/plans/2026-12-05-ai-door-roadmap.md` | parked (bake-off first, eval-only, needs owner yes to spend; TD-1250 for the January price) |
 | AUD | `docs/plans/2026-12-14-audit-fix-sprints.md` | active |
 | TDF | `docs/plans/2026-12-14-td-fix-session-brief.md` | active |
-| INC | `docs/plans/income/income_roadmap.md` | open (INC-05 to INC-15 left; check overlap with CK2 first) |
-| OCR | `docs/plans/ocr-first-roadmap.md` | open (already numbered OCR-NN; OCR-14 and the lane switches left) |
+| INC | `docs/plans/income/income_roadmap.md` | open (INC-01 to INC-04 and INC-08 done; INC-06 into CK2-12; INC-07, INC-13, INC-14 dropped; INC-15 into LRN-08; INC-05, 09 to 12 left; owner 17 Dec 2026) |
+| OCR | `docs/plans/archive/ocr-first-roadmap.md` | done / archived 17 Dec 2026; follow-on owner steps OCR-1 (paid 34-doc re-check) and OCR-2 (spot-check 7 docs) |
 | SEM | `docs/plans/2026-12-01-semester-results-build.md` | done (SEM-01 built; SEM-00 re-read ran 6 Dec 2026, confirmed 17 Dec; follow-ups TD-1248, TD-1249) |
-| BUM | `docs/plans/2026-10-28-bumi-and-islamic-coverage-roadmap.md` | open (sprints A to F2 live; later steps unconfirmed; branch sprint-a-bumi-data has one unmerged commit) |
+| BUM | `docs/plans/2026-10-28-bumi-and-islamic-coverage-roadmap.md` | open (sprints A to F2 on main; branches fully merged; yearly Bumi re-check still owed; plan file not yet archived, see report) |
 | HOS | `docs/plans/archive/2026-11-07-higher-owed-spm-only.md` | done (the fix landed on main in 4c950f88a, 7 Nov 2026; the leftover draft branch fix-higher-owed-spm was deleted 17 Dec, owner ok) |
-| RPL | `docs/plans/2026-11-13-a5-replay-owner-steps.md` | parked (replay built in R1 and R2; owner confirmed 17 Dec 2026 that R3 was never run, no step done; runs only on a fresh owner yes; read by test_replay_harness.py) |
+| RPL | `docs/plans/2026-11-13-a5-replay-owner-steps.md` | runbook for LRN-00; A5 report dropped (owner, 17 Dec 2026); starts once 40+ decided cases exist on one engine version; read by test_replay_harness.py |
 | CON | `docs/plans/2026-12-11-contract-activation-plan.md` | in build on the laptop; keeps its own names until it closes |
 | MEN | `docs/plans/2026-12-11-s6e-s6f-mentoring-plan.md` | in build on the laptop; keeps its own names until it closes |
+| CDP | `docs/roadmap-course-data-pipeline.md` | open (UP_TVET Sprint 2 done; 3b crosswalk, 3c SPM requirement parser, Dashboard Sprint 2, Sprints 4-5 left; status line of 5 Nov is stale) |

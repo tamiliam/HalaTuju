@@ -402,6 +402,7 @@ The freeze holds until v3.2.0 (about 21 Dec 2026). GOP-01 starts after v3.2.0 an
 **Untangle (approved 16 Dec 2026, `docs/plans/2026-12-16-untangle-roadmap.md` section 5):** GOP-02 starts after GOP-01 **and** untangle UNT-05 (about one sprint later than this plan alone); GOP-03 and GOP-04 start after untangle UNT-06 (GOP-04 also after Check 2 CK2-26 and CK2-27). The HalaTuju lead schedules all phases from that plan's step table.
 
 **Every build phase has a lead-owned step** (review finding 9). After the builder and before the review, the lead (or a helper the lead briefs) does the replay work no builder may touch:
+- the band-move list: the lead runs `band_shift_report` (read-only job, no paid calls) after the builder and gives the owner the list; a builder never runs it (17 Dec 2026, plan RPL: the A5 replay report is dropped);
 - register any new help code (for example `ic_back_side`, the new STR causes if they become codes) in `eval/replay/vocab_engine.py`, a reviewed regeneration (its header says so);
 - update `eval/replay/rulings.py` and `adapters.py` (line 310 maps the help verdict) if the replay needs them;
 - refresh the a34 goldens (`tests/fixtures/a34_golden_verdicts.json`, `test_a34_golden_documents.py`, `test_a34_golden_verdicts.py`) if a verdict changes;

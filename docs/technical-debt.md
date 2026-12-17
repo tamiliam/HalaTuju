@@ -644,7 +644,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1002** - OCR-14: the USM reader is built but has no held-out letter - medium
 - **TD-1003** - OCR-14: the UMK reader is built but has no held-out letter - medium
 - **TD-1004** - OCR-14: the UniSZA reader is built but locks no letter - medium
-- **TD-1005** - OCR-14: UTeM and UniMAP diploma letters show every owner phrase - high (before either lane goes on)
+- **TD-1005** - OCR-14: UTeM and UniMAP diploma letters show every owner phrase - high (fixed in code 17 Dec; Gate 1 is the blocker)
 - ~~**TD-1006** - The Staff Guide says a panel is switched off "for the whole organisation", but a gift can have its own layout - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - ~~**TD-1007** - The manual test bans the words "fallback" and "B40", but its scope and the older "B40" hits in the Guide are not traced - low~~ **Closed per the body (index refreshed 2026-12-16).**
 - **TD-1008** - The EPF reader reads "No. Majikan: 000000000 /01" (a space before the suffix) as zeros - low
@@ -874,6 +874,12 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1247** - The intake snapshot's form_data is always empty - low
 - **TD-1248** - A document re-read overwrites the old read with no copy kept - medium
 - **TD-1249** - One semester slip was paid for twice in the 6 Dec re-read; its pass mark was lost between runs - low
+- **TD-1250** - January Gemini price rise: check the AI Studio spend cap before 1 Jan - medium
+- **TD-1251** - 20 TVET courses have no req_malaysian value - medium
+- **TD-1252** - 59 F2 rows and 90 F1 rows were flagged and never loaded - low
+- **TD-1253** - Fixture drift: UL0481001, FB0500001 and IKBN-DIP-002 - low
+- **TD-1254** - Course cards show only the first campus - low
+- **TD-1255** - Reject or suspend a sponsor takes no reason (was SPN-05a) - low
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -10658,6 +10664,8 @@ or re-ask `pre_u_studied_at` when the completed tertiary kind changes. *(A - S)*
 
 ### [TD-1005] OCR-14: UTeM and UniMAP diploma letters show every owner phrase - high (before either lane goes on)
 
+**Update 17 Dec 2026: FIXED IN CODE.** UTeM phase 5 `offer_parse_utem` refuses diploma titles; UniMAP `offer_parse_unimap.py` refuses them too (`test_a_diploma_refuses`). The real blocker for both lanes is Gate 1 (TD-1001, TD-997).
+
 (Was TD-NEW-ocr14-diploma.) **Raised in OCR-14 phase 1 (see CHANGELOG).** 2 UTeM diploma letters show all 7 UTeM owner phrases, and 1 diploma letter shows all 8 UniMAP phrases. The UTeM ones refuse today only because their faculty field names "Sekolah Asasi Teknikal dan Pengajian Diploma" (the Asasi exit; UTeM gets no excuse for that reason). **Fix:** a UTeM or UniMAP reader must lock only a degree programme (refuse "Diploma" in the programme field and an unmatched course), with adversarial tests; neither lane may go on without it. **Phase 5 (26 Nov):** the UTeM half is done: `offer_parse_utem` locks only a "SARJANA MUDA ... DENGAN KEPUJIAN" programme under a "FAKULTI ..." faculty, year "Satu (1)", full time, and refuses the diploma letters' title (`no_title`), with tests (`test_offer_parse_utem`); the owner's diploma folder locks 0 (its 2 UTeM diplomas refuse `hidden_page` today and `no_title` with the blank page dropped, measured in scratch). UniMAP stays open. *(A - S)*
 
 ### [TD-919] Access S5: the Mentor role has no switches; every mentor power comes from the assignment - low ✅ CLOSED 2026-12-09 (S6d part 1)
@@ -13117,3 +13125,30 @@ One line each. These touch neither money nor identity. The entries above carry t
 ### [TD-EPF-4] The dry run's `_tidy_amount` keeps a glued "RM12345.60" as text - low
 
 **Raised 2026-12-06 (EPF Gate 1, harness only, not live).** `eval/ocr_first_dryrun._tidy_amount` strips `\bRM\b`, which does not match "RM" glued to a digit, so a parser amount like "RM12345.60" never compares equal to a plain number. In the EPF gate run this made every balance look wrong until a scratch runner used its own tidy. **Fix:** strip `RM` without word boundaries; add 'epf' to `TRUTH_NAMES` and the EPF amount fields to `_tidier`, so the next EPF gate runs through the tool itself; tests in `tests/test_ocr_first_dryrun.py`.
+
+## Raised 17 Dec 2026 - the old-plan sweep (TD-1250 to TD-1255)
+
+### [TD-1250] January Gemini price rise: check the AI Studio spend cap before 1 Jan - medium
+
+**Owner step, from plan AID (owner ruling AID-2, 17 Dec 2026).** The Gemini price rises in January. The new model costs the same, but the monthly spend cap in AI Studio is the risk: if it is hit, reads fail with 429 and documents show as unreadable. **Owner step before 1 Jan:** check the cap, raise it if needed. No code change.
+
+### [TD-1251] 20 TVET courses have no req_malaysian value - medium
+
+**Raised from plan BUM review, 17 Dec 2026 (eligibility).** 20 TVET course rows carry no `req_malaysian`, so the Malaysian-citizen check has nothing to read for them. Decide per course whether the value is true, then fill it from the source data. Touches eligibility, so it needs an adversarial review and a Bumi/TVET refresh check.
+
+### [TD-1252] 59 F2 rows and 90 F1 rows were flagged and never loaded - low
+
+**Raised from plan BUM review, 17 Dec 2026.** The BUM F1 and F2 runs flagged 59 F2 and 90 F1 course rows that were never loaded. List them with the flag reason, then decide load or drop for each. Read-only list first.
+
+### [TD-1253] Fixture drift: UL0481001, FB0500001 and IKBN-DIP-002 - low
+
+**Raised from plan BUM review, 17 Dec 2026.** Three course fixtures no longer match the data (UL0481001, FB0500001, IKBN-DIP-002). Re-record them from the current data and add a test that fails on the next drift.
+
+### [TD-1254] Course cards show only the first campus - low
+
+**Raised from plan UNT / BUM review, 17 Dec 2026.** A course card shows the first campus only, even when the course runs at several. Show all campuses, or a count with the list on tap. Needs a design look before building.
+
+### [TD-1255] Reject or suspend a sponsor takes no reason (was SPN-05a) - low
+
+**Raised from plan SPN, 17 Dec 2026 (owner ruling PRL/SPN-1: SPN-05b and SPN-05c dropped).** Rejecting or suspending a sponsor asks for no reason, so the record cannot say why. Add a reason field and show it to the lead. SPN-05b and SPN-05c are dropped.
+

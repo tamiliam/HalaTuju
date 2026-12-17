@@ -10,19 +10,54 @@ Plan code `INC` (see `docs/plans/plan-codes.md`). IDs are permanent; the old nam
 | INC-02 | Sprint 1b I do not have this on every Check 2 ask | done | 30c14194c |
 | INC-03 | Sprint 2 Important and Useful tiers | done | 14bb81cd4 |
 | INC-04 | Sprint 2b student Action Centre groups, Useful fold | done | db44f99ea |
-| INC-05 | Sprint 3 join the double asks, one card per working person | planned (no commit found; check overlap with CK2 first) |  |
-| INC-06 | Sprint 4 pension / benefit proof slot (backend) | planned (overlaps CK2 pension asks, TD-1186 to TD-1199) |  |
-| INC-07 | Sprint 5 pension card in the income wizard | planned |  |
-| INC-08 | Sprint 6 names for siblings and guardians | planned (family list work of Dec may cover part) |  |
-| INC-09 | Sprint 7 required income-specific Fail reason | planned |  |
-| INC-10 | Sprint 8 said versus shown | planned |  |
-| INC-11 | Sprint 9 clean up the STR path | planned |  |
-| INC-12 | Sprint 10 the AI uses the income clues it ignores | planned |  |
-| INC-13 | Sprint 11 who brings money in, capture | planned |  |
-| INC-14 | Sprint 12 the proof follows the type | planned |  |
-| INC-15 | Sprint 13 did it work? LL7 round, findings register | planned |  |
+| INC-05 | Sprint 3 join the double asks, one card per working person | planned (no commit found 17 Dec; in no new plan; the per-working-member ladder is folded into CK2-11/CK2-13 as named scope, see the 17 Dec update) |  |
+| INC-06 | Sprint 4 pension / benefit proof slot (backend) | MERGED into CK2-12 (owner, 17 Dec 2026), plus 2 lines: read the amount and the earner name; a pension passes the income gate like a payslip |  |
+| INC-07 | Sprint 5 pension card in the income wizard | DROPPED (owner, 17 Dec 2026): superseded by the 9 Dec job-list split; the rest sits in CK2-12 |  |
+| INC-08 | Sprint 6 names for siblings and guardians | done | c8226b967 |
+| INC-09 | Sprint 7 required income-specific Fail reason | planned (kept; fold TD-704 in) |  |
+| INC-10 | Sprint 8 said versus shown | planned, runs AFTER CK2-13 (TD-1195, one reconciliation rule) |  |
+| INC-11 | Sprint 9 clean up the STR path | planned, trimmed: no D7/D8 parts, no STR-household slip-skip bullet (see the 17 Dec update) |  |
+| INC-12 | Sprint 10 the AI uses the income clues it ignores | planned, WITHOUT the "route x STR claim" tap signal |  |
+| INC-13 | Sprint 11 who brings money in, capture | DROPPED (owner, 17 Dec 2026): the family list built most of it |  |
+| INC-14 | Sprint 12 the proof follows the type | DROPPED (owner, 17 Dec 2026): as written it breaks the 13 Dec Check 1 rule |  |
+| INC-15 | Sprint 13 did it work? LL7 round, findings register | MERGED into LRN-08 (round 4; the gate counts cases by one engine version, not by date) |  |
+
+INC-01 to INC-04 and INC-08 are done. Dropped and merged rows keep their text below, marked (IDs are permanent).
 
 Old name -> new ID: Sprint 1 -> INC-01; Sprint 1b -> INC-02; Sprint 2 -> INC-03; Sprint 2b -> INC-04; Sprint 3 -> INC-05; Sprint 4 -> INC-06; Sprint 5 -> INC-07; Sprint 6 -> INC-08; Sprint 7 -> INC-09; Sprint 8 -> INC-10; Sprint 9 -> INC-11; Sprint 10 -> INC-12; Sprint 11 -> INC-13; Sprint 12 -> INC-14; Sprint 13 -> INC-15.
+
+## Update, 17 Dec 2026 (owner rulings INC-1, INC-2, INC-3; said by the owner in the station session)
+
+- **Done:** INC-01 to INC-04 (commits above) and INC-08. INC-08 (sibling names) is on main in `c8226b967`
+  (6 Dec, "family list - sibling split ... named members"). Leftovers: re-measure the sibling name
+  mismatch on new cases (read-only, in the LRN-08 round), old rows with no name (the D5-A skip rule is
+  unchecked), and the stale help text at `models/applications.py:694-697`.
+- **INC-1.** INC-06 folds into CK2-12 with 2 named lines: (1) read the monthly amount and the earner
+  name from the pension paper; (2) a pension passes the income gate like a payslip (a retired parent's
+  pension statement is formal income for that earner; see the 16 Dec pc1 ruling in `decisions.md`).
+  Acceptance needs a test that the pension slot still carries Check 1 route 2 and that the amount is
+  summed. INC-10 runs after CK2-13. Neither is its own early sprint. The matching notes sit in the CK2
+  plan rows CK2-12 and CK2-13 as cross-references only.
+- **INC-2.** Where INC clashes with a newer ruling, the newer rule wins (GOP-03, approved 16 Dec; UNT-06).
+  So: (a) INC-11 loses its D7 and D8 parts (D7-A "undated approved STR = Certain" and D8-A "payment
+  record page accepted" were approved on 28 Nov but clash with the 22 Jul STR rulings, the STR
+  precedence rule and GOP-03; the July rules hold, "do not re-propose" the wider STR parser; STR states
+  settle in GOP-03 and UNT-06); (b) the bullet "skip the slip / income-proof ask for a formal earner in a
+  genuine STR household" is REMOVED from INC-11 (it breaks the 1 Dec ruling that STR families still get
+  the income card, and the "all earners count" rule); (c) INC-12 goes ahead without its tap signal (the
+  "route x STR claim" signal reads the Apply STR tap; under the 7 Dec rule a tap has no part in the
+  route).
+- **INC-3.** INC-13 and INC-14 are dropped. Re-propose only if LRN-08 data shows a gap.
+- **INC-05** (one card per working member: payslip, then EPF, then amount, then paper) is in no new plan.
+  It is folded into CK2-11/CK2-13 as named scope, after CK2-08, and must say how the ladder sits with
+  CK2-27 and GUN-01 card words.
+- **INC-09** stays (D6-A answered): fold TD-704 in. **INC-15** merges into LRN-08: the round-4 gate is
+  "40+ decided cases whose stored context carries ONE verdict-engine version", counted by version, not
+  by date. Old rows coded by the retired LL2 reasons are all stored as `other` (F3, 22 Nov); add that
+  to INC-15's "Income Fail reason mix".
+- **D4-D10 were all answered `A` on 28 Nov** ("approve income"); the log entry is in `decisions.md`
+  (17 Dec). Sizes have moved (`IncomeWizard.tsx` 433 lines, `verdict_income_str.py` already split out):
+  re-size any step before it starts.
 
 Date: 28 Nov 2026. **APPROVED by the owner 28 Nov ("approve income"), with the owner amendments below.** Decisions:
 D1 replaced by the amendments (bills stay asked); D2 = A; D3 replaced by the three tiers; D4-D10 = A.
@@ -309,6 +344,8 @@ the tier table (every Check 2 document ask -> tier, en wording per tone), owner 
 ### Phase B: clear the blockers
 
 #### INC-06 [Sprint 4]. A pension / benefit proof slot (backend) **[ELIG] [MIGRATION] [GUIDE]**
+> **17 Dec 2026 ruling: MERGED into CK2-12, plus two lines: read the amount and the earner name; a pension passes the income gate like a payslip. Not its own sprint.**
+
 *Decision needed first: D4.*
 - **Goal:** pension, PERKESO and welfare papers have their own honest home, read and judged as what they are.
 - **Scope:**
@@ -330,6 +367,8 @@ the tier table (every Check 2 document ask -> tier, en wording per tone), owner 
   (owner yes, additive). **Guide/FAQ yes.** Stitch no (no screen change yet; the wizard card is Sprint 5).
 
 #### INC-07 [Sprint 5]. The "gets a pension or benefit" card in the income wizard **[ELIG] [STITCH] [GUIDE]**
+> **17 Dec 2026 ruling: DROPPED. Superseded by the 9 Dec job-list split (`family.py` has retired_pension and unable_allowance as normal earners). The only leftover, "pension upload goes to the pension slot", is in CK2-12.**
+
 - **Goal:** a family can say "my father is retired and gets a pension" and upload that paper, instead of ticking him
   "working" and pushing the paper into the payslip slot.
 - **Scope:**
@@ -348,6 +387,8 @@ the tier table (every Check 2 document ask -> tier, en wording per tone), owner 
 - **Depends on:** Sprint 4 live.
 
 #### INC-08 [Sprint 6]. Names for siblings and guardians **[ELIG: identity] [STITCH] [GUIDE]**
+> **17 Dec 2026 ruling: DONE in c8226b967. Leftovers go to the LRN-08 measure.**
+
 *Decision needed first: D5.*
 - **Goal:** a brother's or sister's payslip is checked against that person's own name, so honest papers stop reading
   "this is not your document".
@@ -389,6 +430,8 @@ the tier table (every Check 2 document ask -> tier, en wording per tone), owner 
   Migration no (JSON inside `officer_verdict`). **Guide/FAQ yes.**
 
 #### INC-10 [Sprint 8]. "Said versus shown": declared and documented income side by side **[STITCH] [GUIDE]**
+> **17 Dec 2026 ruling: runs AFTER CK2-13 (TD-1195, one reconciliation rule).**
+
 - **Goal:** the reviewer sees, in one box, what the family declared, what the papers show, the gap, the per-person
   figure against this intake's line, the earner types and the route x STR claim.
 - **Scope:**
@@ -409,6 +452,8 @@ the tier table (every Check 2 document ask -> tier, en wording per tone), owner 
 ### Phase D: teach the AI
 
 #### INC-11 [Sprint 9]. Clean up the STR path **[ELIG] [GUIDE]**
+> **17 Dec 2026 ruling: TRIMMED. The D7 and D8 parts and the STR-household slip-skip bullet are removed; newer rules win (GOP-03, UNT-06).**
+
 *Decisions needed first: D7, D8.*
 - **Goal:** STR families prove STR once, in any honest form, and the AI stops doubting approved STRs for nothing.
 - **Scope:**
@@ -420,8 +465,6 @@ the tier table (every Check 2 document ask -> tier, en wording per tone), owner 
   - D8: `income_engine/str_route.py` (`STR_COACH_STATES`, `student_str_check`) and the STR reader accept the approval
     letter and the payment record page as proof on their own; reader prompt / `MODEL_VERSION` bumped if the read
     changes; STR help text and example in messages en/ms/ta.
-  - Skip the slip / income-proof ask for a formal earner in a genuine STR household (`check2_queries.py:377-379`,
-    `income_engine/occupation.py`).
   - `docs/scholarship/str-proof-spec.md`, `docs/decisions.md`; `VERDICT_ENGINE_VERSION` bump; LL7 vocab.
   - Replay (read-only, no paid calls) on the 240 decided cases: how many move band; none of the 33 Fails may move up
     to Certain without being listed for the owner.
@@ -433,6 +476,8 @@ the tier table (every Check 2 document ask -> tier, en wording per tone), owner 
   image changes, an approved artifact first). Migration no. **Guide/FAQ yes** (reviewers re-ask STR by hand today).
 
 #### INC-12 [Sprint 10]. The AI uses the income clues it ignores **[ELIG]**
+> **17 Dec 2026 ruling: KEEP, but WITHOUT the "route x STR claim" tap signal (`income_salary_no_str_claim` reads the Apply STR tap). Order after CK2-22 and UNT-04.**
+
 *Decision needed first: D9.*
 - **Goal:** the AI says "look harder" on the cases reviewers fail, using signals already held.
 - **Scope:**
@@ -455,6 +500,8 @@ the tier table (every Check 2 document ask -> tier, en wording per tone), owner 
 ### Phase E: the new per-person income step
 
 #### INC-13 [Sprint 11]. "Who brings money in, and how?": capture **[STITCH] [MIGRATION] [GUIDE]**
+> **17 Dec 2026 ruling: DROPPED. The family list built most of it.**
+
 *Decision needed first: D10.*
 - **Goal:** for each person at home the family answers one question (works for an employer / works for themselves
   or daily wage / gets a pension or benefit / no income) and a rough monthly amount; we store it and show it to the
@@ -476,6 +523,8 @@ the tier table (every Check 2 document ask -> tier, en wording per tone), owner 
   Owner phone check recommended (main apply form).
 
 #### INC-14 [Sprint 12]. The proof follows the type **[ELIG] [STITCH] [GUIDE]**
+> **17 Dec 2026 ruling: DROPPED. Per-type blockers clash with the 13 Dec "any one of three" Check 1 rule and the "documents decide the route, a tap never sets it" rule.**
+
 - **Goal:** each person's answer decides the one proof we ask for; informal work becomes a first-class path; a household
   with no earner is asked who supports it; an "other relative" earner exists.
 - **Scope:**
@@ -500,6 +549,8 @@ the tier table (every Check 2 document ask -> tier, en wording per tone), owner 
 ### Phase F: measure
 
 #### INC-15 [Sprint 13]. Did it work? LL7 round, #84 re-check, findings register
+> **17 Dec 2026 ruling: MERGED into LRN-08. Gate by ONE verdict-engine version, not by date.**
+
 - **Goal:** measure every target in section 2 and keep the findings for AI training.
 - **Scope:**
   - LL7 AI-vs-reviewer round (round 4) with the existing lens tools (`eval/replay/lens_gap.py`, `report_lens.py`,

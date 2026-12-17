@@ -31,8 +31,8 @@ Sprint IDs follow the Sprint naming standard (`Settings/_workflows/implementatio
 | CK2-09 | Close the legacy path | planned |  |
 | CK2-10 | One optional list (TD-1189 label part) | planned |  |
 | CK2-11 | Re-asks across sources (TD-1183, TD-1184) | planned |  |
-| CK2-12 | Pension (TD-1188, TD-1198) | planned |  |
-| CK2-13 | New Check 2 clarifies (TD-1189, TD-1190, TD-1193 to TD-1197) | planned |  |
+| CK2-12 | Pension (TD-1188, TD-1198) | planned; also takes INC-06 (owner, 17 Dec 2026): read the amount and the earner name, and a pension passes the income gate like a payslip |  |
+| CK2-13 | New Check 2 clarifies (TD-1189, TD-1190, TD-1193 to TD-1197) | planned; INC-10 (said versus shown) runs after it; the INC-05 per-working-member ladder is named scope here with CK2-11 (owner, 17 Dec 2026) |  |
 | CK2-14 | Late gaps (TD-1199) | planned |  |
 | CK2-15 | Sponsor-text leak scan and final gates (TD-1204, TD-1202) | planned |  |
 | CK2-16 | Profile staleness, the `_render_qa` filter, confirmed facts (TD-1201, TD-1203, TD-1205) | planned |  |
@@ -808,6 +808,7 @@ Mitigation: the adversarial review walks each row of the table; acceptance 7 pin
   - `check2_specs`.
 - `income_engine/pension.py`: the `FAMILY_TICKS_KEPT_BEFORE` cut-off, per Q6. This file is in the `verdict_engine` model, so bump `verdict_engine`.
 - Messages en/ms/ta.
+- **Cross-reference, 17 Dec 2026 (owner ruling INC-1; INC-06 is merged here, see `docs/plans/income/income_roadmap.md`).** Two named lines: (1) the pension paper is read for its monthly amount and the earner's name (today `supporting_doc.json` judges only genuineness and wrong type); (2) the pension slot satisfies the Check 1 income gate like a payslip (`services/income_gate.py`, `blockers.py`), so moving pension out of the payslip slot cannot stop it carrying route 2 or stop the amount being summed. The parity test in acceptance 4 covers both.
 - Tests:
   - NEW `test_pension_slot.py`;
   - NEW `test_pension_ask_new_cases.py` (if Q6 = restore);
@@ -824,6 +825,8 @@ Mitigation: the adversarial review walks each row of the table; acceptance 7 pin
 **Risk.** Changing income per person by accident. Mitigation: the income evidence home tests and a before/after snapshot over the income fixtures.
 
 ### 6.14 Phase CK2-13: new Check 2 clarifies (TD-1189, TD-1190, TD-1193 to TD-1197)
+
+*Cross-reference, 17 Dec 2026 (owner ruling INC-1): INC-10 ("said versus shown") runs after this phase and reuses its one reconciliation rule (TD-1195). INC-05's per-working-member ladder (payslip, then EPF, then amount, then paper) is named scope for CK2-11 and this phase, after CK2-08; it must say how it sits with CK2-27 and GUN-01 card words.*
 
 **Goal.** Ask what the reviewers keep asking by hand, as facts for the reviewer, never as a change to need or income by themselves.
 **Pre-condition.** Q4, Q7 and Q10 answered. Each clarify ships only if the owner said yes to it.
@@ -1176,7 +1179,7 @@ Numbered 6.25a so the later phase numbers stay as they are.
 2. A conflict copy is read exactly as today, per IC (parity test). The stated exception: a conflict on an older member's parent IC now surfaces, keyed per member.
 3. The stored authenticity is unchanged on every fixture (read-time only).
 4. `VERDICT_ENGINE_VERSION` bumped, digest updated, the new pins added; no `ic` bump in this phase.
-5. The replay band-move list is with the lead and the owner before the push.
+5. The band-move list is with the lead and the owner before the push. The lead runs `band_shift_report` (read-only job, no paid calls) and gives the list; a builder does not run a replay.
 6. Query budgets (round 3, R3-3). (a) The applicant-detail GET stays at or below 38 queries (the CK2-22 budget) on the existing fixture `THREE_DOCUMENTS = ('ic', 'results_slip', 'str')` (`tests/test_query_budgets.py:87`); that fixture holds a likely non-suspect IC, so on its own it cannot fail for this reason. (b) So a new fixture is added and a new dated budget admitted for it in `code-standards.json` (`_admitted`, TD-286): a suspect parent `parent_ic` plus a matching `salary_slip` with kept text, and the budget is no higher than the existing three-document one plus the cost of one `parent_ic_sources` run and one guard-3 read. (c) The student read budgets `STUDENT_READ_BUDGETS` (`tests/test_query_budgets.py:260`: `str-route-no-working-members`, `salary-route-one-member`, `salary-route-two-members`) run outside the snapshot, through the same `get_authenticity`; the two salary shapes gain a suspect parent IC and a matching payslip, and none of the three budgets rises. If any budget would break, the builder stops and asks the lead (the memo is the fix to try first).
 7. A `pending` IC keeps today's anomaly and wording: no conflict line and no ask. On a pending card, a conflict read off the card itself is never a `conflict`; a card whose read failed on our side is never a `conflict`, inside its window or after it (round 3, R3-1). An `unproven` IC is shown exactly as today. The reviewer-only note "No other paper carries this IC" is shown only for `unmatched`.
 8. The card chips and the cockpit payload give the same authenticity for every IC (F6).
@@ -1202,7 +1205,7 @@ Numbered 6.25a so the later phase numbers stay as they are.
 2. No card goes above Probable because of this change (the cap test).
 3. Dropping the amber Date chip never lifts an informal-only card past Probable (a test over declaration-only fixtures, with and without an amount).
 4. Ruling 2A holds: a support letter with no header or no approver is not counted as proof, before and after; one with both is counted (a test per case, using the homes above).
-5. Every band change on the replay set is listed for the owner before release (the builder runs the existing replay over stored reads; if it would make any AI call, the builder stops and asks).
+5. Every band change on the replay set is listed for the owner before release. The lead runs `band_shift_report` (read-only job, one rollback, every AI door shut, no paid calls) and gives the band-move list; a builder cannot run the replay on real cases, which needs that job and its read-only role.
 
 **Build model.** Opus. **Review.** Adversarial. **Owner phone check.** Yes, before it goes live: one test case with a declaration in the payslip slot.
 **Complexity.** Medium. **Risk.** Bands move on live cases. Mitigation: the replay list, and the owner's yes before release.

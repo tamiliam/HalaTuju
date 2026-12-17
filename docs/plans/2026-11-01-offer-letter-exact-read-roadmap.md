@@ -1,6 +1,25 @@
 # Offer letters read exactly — roadmap (2026-11-01)
 
-> **Status (checked 2026-11-05): In progress (2026-11-04).** S1-S6 live; S7 (paid) and S8 next.
+> **Status (17 Dec 2026): S1-S6 DONE and archived as done in this file (history only; no work left in them). Open: OFR-07a, OFR-07b (paid re-reads, after v3.2.0) and OFR-08 (small change).** Earlier status (checked 2026-11-05): S1-S6 live; S7 (paid) and S8 next.
+
+## Sprint IDs (standard of 17 Dec 2026)
+
+Plan code `OFR` (see `docs/plans/plan-codes.md`). IDs are permanent; the old names stay in the body.
+
+| ID | Goal | Status | Commit |
+|---|---|---|---|
+| OFR-01 | S1 correct-answer format, scorer, held-out split, baseline | done (archived 17 Dec 2026) |  |
+| OFR-02 | S2 dev-set answers and the failure map | done (archived 17 Dec 2026) |  |
+| OFR-03 | S3 today's AI reader, measured | done (archived 17 Dec 2026) |  |
+| OFR-04 | S4 reader round 1 | done (archived 17 Dec 2026) |  |
+| OFR-05 | S5 reader round 2, the Exact read covers more letters | done, live 3 Nov (main ae443f45) |  |
+| OFR-06 | S6 genuineness fixes | done, live 4 Nov (main a1d1dca7) |  |
+| OFR-07a | S7 part a: paid re-read and re-score of every non-lane letter | planned, after v3.2.0 (owner ruling OFR-1, 17 Dec 2026); preconditions below |  |
+| OFR-07b | S7 part b: `ua:*` (university) letters, each right after its lane goes on | planned; one small run per university lane |  |
+| OFR-08 | S8 keep it exact | small change (small-change lane), not a sprint |  |
+
+Old name -> new ID: S1 -> OFR-01; S2 -> OFR-02; S3 -> OFR-03; S4 -> OFR-04 (the "Money sprint" belongs with S4); S5 -> OFR-05; S6 -> OFR-06; S7 -> OFR-07a and OFR-07b; S8 -> OFR-08.
+The branch `offer-read-s1-rebased` is discarded: nothing on it is missing from main (its 26 `decisions.md` lines are word for word on main; the 6 other commits are close and doc commits plus a paused S4 draft). The branch is not deleted here.
 
 **Status:** APPROVED 2026-11-01 by the owner, with every recommended decision (D1–D6 option a). S1 in progress. Planned on main `c9a4612c` and checked against
 `origin/main 23e058a8`. Builds on the offer realignment, the date rule and the offer link — all LIVE 2026-11-01
@@ -1157,6 +1176,18 @@ a UPU application slip stays not_offer_letter.
   suites · budget ok (median 144.06 kB of 145 kB). Open: TD-491..495.
 
 ### S7 — Live re-read of the letters whose read changes (ops, ~3 h; paid)
+
+**Update, 17 Dec 2026 (owner rulings OFR-1 and OFR-2; review `OFR_review`).** S7 is split into two small runs and no longer waits for OCR-18 (OCR-18 is closed: UMS lane on 29 Nov, TNB photo lane on 6 Dec; it re-reads nothing, because "rules first" is for new uploads only, so S7 is not a duplicate of it).
+- **OFR-07a** (after v3.2.0): every non-lane letter whose read or score would change under today's code (the S5 list, the S6 13, apps 52/135/306/329, and the model changes from results_doc 1.26.0 to 1.42.0; offer reader 2.15.0). Rebuild the list from today's parser and reader in the planners' report mode.
+- **OFR-07b**: `ua:*` letters only, each right after its lane goes on, with `OCR_FIRST_LANES` set on the job. Only UMS meets Gate 1 today; the others wait for their own lane.
+- **Preconditions for both (all must hold before the ask):**
+  1. **TD-1248 fixed first** (no copy of the old read; owner ruling OFR-2). Without it there is no before/after list and no undo path.
+  2. A **new pass marker or an id list**: `reextract_offers.py:33` (`_2026_07b`) picks only letters below 0.70 and skips settled cases, so it would not pick these.
+  3. **Copy every read-path flag off the live service onto the job**, including `OCR_FIRST_LANES` and `GENUINENESS_MODEL` (the `release-decisions` job carries only the core env; see `feedback_reread_job_needs_service_flags`), plus `DOC_GENUINENESS_CHECK_ENABLED=1` and `BILLING_USAGE_ENABLED=true`. Re-read one known UMS letter first and check it says "Exact" before the batch.
+  4. **Small batches** (TD-1249: one slip was paid twice because its pass mark was lost between runs).
+  5. **A call on each of TD-491 to TD-495** (the S6 evasions, all still open): fix first or accept. TD-491 (page-1-only scoring) changes what a re-score stores.
+  6. **Not while CK2-04 to CK2-07 are mid-flight** (they move the five `offer_*` codes into Check 2; a re-read opens or closes offer asks through whichever path is live), and **before the GOP-06 phone check** (chip counts). UNT-05 is a parity-proven refactor and does not block it.
+  7. Owner yes to the list and the cost at run time.
 - **Named for S7 at the S6 close:** a live re-read of the 13 S6-changed letters plus the S5 list, and a genuineness
   re-score of apps 52, 135, 306 and 329 (owner yes to the paid re-read).
 - **Goal:** live records carry the improved reads.
@@ -1168,7 +1199,9 @@ a UPU application slip stays not_offer_letter.
   27 picks were realigned and 9 linked on 2026-11-01 from the old reads.
 - **Owner:** yes to the list and the cost (≈ RM1–5); undo path stated with the ask.
 
-### S8 — Keep it exact (low, ~3 h)
+### S8 — Keep it exact (low, ~3 h) — now OFR-08, a SMALL CHANGE (17 Dec 2026)
+
+*Gap to state in the change: Gate 1 judges a rules lane only when it is switched on; AI-reader changes (offer reader 2.6.0 to 2.15.0, the OCR-17 model swaps) are never gated by it. No workflow, `docs/testing.md` or `docs/code-standards.md` names `offer_read_check`; the rule "no held-out field may fall" lives only in an old state note (`sprint-history.md`). The corpus folder was last changed 3 Nov. So: a workflow note, plus one dry run of the gate; the monthly top-up can use S0b's kept OCR text, but hand answers are still needed.*
 - **Goal:** future changes cannot quietly lower the score.
 - **Scope:** sprint-close step for any offer-reader change: run the scorer, no held-out field may fall; a monthly
   `fetch_corpus.py` top-up with answers for new letters; README + workflow note.
