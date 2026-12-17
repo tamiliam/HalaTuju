@@ -181,6 +181,22 @@ class TestGapEngine(TestCase):
         mock_detect.return_value = [{'code': 'utility_holder_unknown', 'params': {'name': 'MADE UP HOLDER'}}]
         self.assertEqual(gap_engine._flags_summary(self.app), '(none)')
 
+    def test_answered_quiet_item_never_reaches_the_prompt(self):
+        """TD-1458 review round 2: an ANSWERED quiet item is left out of ALREADY ANSWERED too (the
+        student's reply may name the bill holder). An answered normal item still appears."""
+        self.app.resolution_items.create(
+            code='utility_holder_unknown', kind='explanation', status='resolved',
+            resolved_by='student', resolution_text='The bill is in MADE UP HOLDER name')
+        self.app.resolution_items.create(
+            code='household_size_confirm', kind='explanation', status='resolved',
+            resolved_by='student', resolution_text='We are four at home')
+        prompt = gap_engine._build_gap_prompt(self.app)
+        answered = prompt.split('ALREADY ANSWERED', 1)[1].split("APPLICANT'S OWN WORDS", 1)[0]
+        self.assertNotIn('utility_holder_unknown', prompt)
+        self.assertNotIn('MADE UP HOLDER', prompt)
+        self.assertIn('household_size_confirm', answered)
+        self.assertIn('We are four at home', answered)
+
 
 @override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
 class TestSuggestGapsEndpoint(TestCase):

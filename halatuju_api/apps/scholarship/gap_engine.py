@@ -167,7 +167,7 @@ def _flags_summary(application):
     A QUIET anomaly (`interview_completeness.QUIET_ANOMALIES`; a bill in another person's name,
     owner ruling 17 Dec 2026, request #1219, TD-1458) is information only: it never reaches this
     prompt, so the AI cannot turn it into an interview question, and the third person's name is
-    never sent to the AI."""
+    never sent to the AI (`_answered_summary` leaves out an answered quiet item the same way)."""
     try:
         from .anomaly_engine import detect_anomalies
         flags = detect_anomalies(application)
@@ -185,10 +185,12 @@ def _flags_summary(application):
 
 def _answered_summary(application):
     """Render Check-2 / officer queries the student has already answered, so the
-    model builds on them rather than re-asking."""
+    model builds on them rather than re-asking. A QUIET item (`QUIET_ANOMALIES`; TD-1458) is
+    left out: the student's reply may name the bill holder, and that never reaches the AI."""
     try:
         items = application.resolution_items.filter(
-            status='resolved', resolved_by='student').exclude(resolution_text='')
+            status='resolved', resolved_by='student').exclude(resolution_text='').exclude(
+            code__in=QUIET_ANOMALIES)
     except Exception:
         return '(none)'
     lines = []
