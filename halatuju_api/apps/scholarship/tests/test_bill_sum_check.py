@@ -12,8 +12,9 @@ from django.test import SimpleTestCase, TestCase, override_settings
 
 from apps.scholarship import vision
 from apps.scholarship.doc_parse import parse_by_labels
-from apps.scholarship.doc_parse_tnb import (BILL_SUM_CHECK_KEY, BILL_SUM_CHECK_VERSION, _proven_money,
-                                            ai_money_cents, check_ai_bill_sums, parse_tnb_photo)
+from apps.scholarship.doc_parse_tnb import (BILL_SUM_CHECK_KEY, BILL_SUM_CHECK_VERSION, _one_bill,
+                                            _proven_money, _same_period, ai_money_cents, check_ai_bill_sums,
+                                            parse_tnb_photo)
 
 # The photo layout (labels on their own lines, "RM <figure>" with a space), with a holder name the
 # photo reader cannot prove (no parentage connector), so the reader hands the bill to the AI.
@@ -203,12 +204,13 @@ class TestRoundTwo(SimpleTestCase):
         self.assertEqual(out['fields']['amount'], 'RM190.40')
 
     def test_a_read_of_another_period_is_left_alone(self):
-        for period in ('04.03.2026 - 03.04.2026', 'April 2026', '04/04/2026 - 03/05/2026'):
+        # Round 4 (rev75c): a blank AI period moved to this list; it no longer passes as "the same bill".
+        for period in ('04.03.2026 - 03.04.2026', 'April 2026', '04/04/2026 - 03/05/2026', ''):
             with self.subTest(period=period):
                 out = _read(_BILL, {**_ai('RM190.40'), 'billing_period': period})
                 self.assertNotIn(BILL_SUM_CHECK_KEY, out)
                 self.assertEqual(out['fields']['amount'], 'RM190.40')
-        for period in ('', '04.04.2026 03.05.2026', '04.04.2026-03.05.2026'):
+        for period in ('04.04.2026 03.05.2026', '04.04.2026-03.05.2026'):
             with self.subTest(period=period):
                 out = _read(_BILL, {**_ai('RM190.40'), 'billing_period': period})
                 self.assertEqual(out['fields']['amount'], 'RM48.21')
@@ -297,6 +299,58 @@ class TestExactlyOneBill(SimpleTestCase):
                 self.assertTrue(doc_parse_tnb.bill_sum_check_on())
                 self.assertTrue(doc_parse_tnb.bill_sum_check_on())
             self.assertEqual(len(logs.records), 1)
+
+
+class TestRoundFour(SimpleTestCase):
+    """rev75c: the bill words counted in the whole text, a non-blank matching AI period, a numeric switch.
+    Each failing case leaves the AI read alone: no stamp, the AI's own figures kept."""
+
+    def _left_alone(self, text, answer):
+        self.assertIsNotNone(_proven_money(text))      # the money proof alone would still pass
+        out = _read(text, answer)
+        self.assertNotIn(BILL_SUM_CHECK_KEY, out)
+        self.assertEqual(_figures(out), (answer['amount'], answer['unpaid_balance']))
+
+    def test_a1_a_bill_word_count_that_is_wrong(self):
+        wrong = {'no Tempoh Bil': _BILL.replace('Tempoh Bil\n', ''),
+                 'Tunggakan twice': _BILL + 'Notis tunggakan elektrik\n',
+                 'Jumlah Bil twice': _BILL + 'Jumlah bil bulan lalu\n',
+                 'Penggenapan twice': _BILL + 'Penggenapan dibawa\n',
+                 'Caj Semasa three times': _BILL + 'Caj semasa termasuk cukai\n',
+                 'Tarikh Bil twice': _BILL + 'Tarikh bil seterusnya\n',
+                 'No. Invois twice': _BILL + 'No Invois lama\n'}
+        period = _ai('')['billing_period']
+        for label, text in wrong.items():
+            with self.subTest(label):
+                self.assertFalse(_one_bill(text))
+                if label != 'no Tempoh Bil':      # only the count refuses (without it no period is read)
+                    self.assertTrue(_same_period(period, _proven_money(text)[0]))
+                self._left_alone(text, _ai('RM190.40'))
+
+    def test_a1_the_counts_are_case_blind_and_inside_any_line(self):
+        self.assertTrue(_one_bill(_BILL))
+        self._left_alone(_BILL + 'sila jelaskan TUNGGAKAN anda\n', _ai('RM190.40'))
+        self.assertEqual(_read(_BILL + 'Terima kasih\n', _ai('RM190.40'))['fields']['amount'], 'RM48.21')
+
+    def test_a2_a_blank_ai_period(self):
+        for period in ('', '   ', None):
+            with self.subTest(period=period):
+                self._left_alone(_BILL, {**_ai('RM190.40'), 'billing_period': period})
+
+    def test_a3_an_ai_period_that_does_not_match(self):
+        for period in ('04.04.2026 - 04.05.2026', '05.04.2026 - 03.05.2026', '03.05.2026 - 04.04.2026'):
+            with self.subTest(period=period):
+                self._left_alone(_BILL, {**_ai('RM190.40'), 'billing_period': period})
+
+    def test_a_number_switch_is_read_as_bool(self):
+        from apps.scholarship import doc_parse_tnb
+        with mock.patch.object(doc_parse_tnb, '_SWITCH_WARNED', set()):
+            for value, on in ((0, False), (0.0, False), (1, True), (2, True), (-1, True), (0.5, True)):
+                with self.subTest(value=value), override_settings(BILL_SUM_CHECK_ENABLED=value):
+                    self.assertEqual(doc_parse_tnb.bill_sum_check_on(), on)
+                    self.assertEqual(_read(_BILL, _ai('RM190.40'))['fields']['amount'],
+                                     'RM48.21' if on else 'RM190.40')
+            self.assertEqual(doc_parse_tnb._SWITCH_WARNED, set())    # a number is never "unknown"
 
 
 class TestTheStampIsKept(SimpleTestCase):

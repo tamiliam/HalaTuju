@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import datetime
 import logging
+import numbers
 import os
 import re
 from typing import Optional
@@ -392,7 +393,8 @@ def parse_tnb_photo(text: str) -> Optional[dict]:
 #: The version of the check, stamped (``BILL_SUM_CHECK_KEY``) on an AI read it corrects.
 BILL_SUM_CHECK_VERSION = '1.0.0'
 BILL_SUM_CHECK_KEY = 'bill_sum_check'
-#: The check's off switch (review L2): ON unless set to a real False or '0' / 'false' / 'no' / 'off'.
+#: The check's off switch (review L2): ON unless set to a real False, the number 0, or '0' / 'false'
+#: / 'no' / 'off'.
 BILL_SUM_SWITCH = 'BILL_SUM_CHECK_ENABLED'
 _AI_MONEY_RE = re.compile(r'(-)?\s*(?:RM)?\s*(-)?\s*(\d[\d,]*)(?:\.(\d{1,2}))?', re.IGNORECASE)
 
@@ -418,10 +420,11 @@ _SWITCH_WARNED: set = set()
 
 def bill_sum_check_on() -> bool:
     """Is the AI-read money check switched on (`BILL_SUM_SWITCH`)? ON when the switch is unset or
-    blank; an unknown value stays ON and is logged once (review round 2, L-b)."""
+    blank; a real bool or any number is read as ``bool(value)`` (0 off, any other number on; review
+    round 3); an unknown word stays ON and is logged once (review round 2, L-b)."""
     value = _switch_value(BILL_SUM_SWITCH)
-    if isinstance(value, bool):
-        return value
+    if isinstance(value, numbers.Number):
+        return bool(value)
     word = str(value or '').strip().lower()
     if word not in _SWITCH_OFF + _SWITCH_ON and word not in _SWITCH_WARNED:
         _SWITCH_WARNED.add(word)
@@ -429,25 +432,32 @@ def bill_sum_check_on() -> bool:
     return word not in _SWITCH_OFF
 
 
-#: Review round 2 (M1): the lines that mark a bill. One text with more than one of any is not one bill.
-_ONE_BILL_MARKS = (re.compile(r'tempoh\s+bil', re.IGNORECASE).search,
-                   re.compile(r'tunggakan', re.IGNORECASE).match, re.compile(r'jumlah\s+bil', re.IGNORECASE).match)
+#: Review rounds 2 and 3 (M1): the words that mark a bill, counted ANYWHERE in the whole text (any
+#: case, inside any line): (pattern, fewest, most). A count outside its range → not one bill.
+_ONE_BILL_MARKS = tuple((re.compile(p, re.IGNORECASE), low, high) for p, low, high in (
+    (r'tempoh\s*bil', 1, None), (r'tunggakan', 1, 1), (r'jumlah\s*bil', 1, 1), (r'penggenapan', 1, 1),
+    (r'caj\s*semasa', 2, 2), (r'tarikh\s*bil', 0, 1), (r'no.?\s*invois', 0, 1)))
 
 
-def _one_bill(lines: list) -> bool:
-    """The text holds exactly ONE bill: exactly one line containing "Tempoh Bil", one line starting
-    with "Tunggakan" (any suffix or inline figure) and one starting with "Jumlah Bil" (any suffix),
-    with the Tempoh Bil line before the Tunggakan line (the proven box). Two bills in one text could
-    prove the OTHER bill's figures, so such a text is never checked."""
-    at = [[k for k, ln in enumerate(lines) if mark(ln)] for mark in _ONE_BILL_MARKS]
-    return all(len(found) == 1 for found in at) and at[0][0] < at[1][0]
+def _one_bill(text: str) -> bool:
+    """The text holds exactly ONE bill, by the counts in `_ONE_BILL_MARKS` over the whole text:
+    "Tempoh Bil" at least once; "Tunggakan", "Jumlah Bil" and "Penggenapan" exactly once each;
+    "Caj Semasa" exactly twice (the box and the itemised line); "Tarikh Bil" and "No. Invois" at most
+    once each. The first "Tempoh Bil" must also come before the "Tunggakan" (the proven box). Two
+    bills in one text could prove the OTHER bill's figures, so a text that fails any count is left
+    alone (the AI read stands, no stamp)."""
+    found = [[m.start() for m in mark.finditer(text)] for mark, _low, _high in _ONE_BILL_MARKS]
+    counts_ok = all(len(at) >= low and (high is None or len(at) <= high)
+                    for at, (_mark, low, high) in zip(found, _ONE_BILL_MARKS))
+    return counts_ok and found[0][0] < found[1][0]
 
 
 def _same_period(ai_period, lines: list) -> bool:
-    """Review M1: the AI read is of the proven bill: its billing period is blank, or names the same
-    two dates as the bill's own Tempoh Bil (`_billing_period`). Anything else → not the same bill."""
+    """Review M1 and round 3: the AI read is of the proven bill: its billing period is NOT blank and
+    names the same two dates as the bill's own Tempoh Bil (`_billing_period`). A blank AI period, or
+    any other period → not shown to be the same bill, so the read is left alone."""
     if _no_figure(ai_period):
-        return True
+        return False
     got, want = _PERIOD_RE.search(str(ai_period)), _PERIOD_RE.search(_billing_period(lines))
     return bool(got and want) and got.groups() == want.groups()
 
@@ -462,13 +472,13 @@ def check_ai_bill_sums(text: str, out: dict) -> dict:
     when the bill itself proves the figure. Outside a swap a blank is never filled, except a blank
     amount beside a read unpaid balance (review L3 / round 2 L-c: else the student is asked again).
     A changed read gets a plain note and the stamp. The check acts ONLY on a text that holds exactly
-    one bill (`_one_bill`, review round 2) and an AI read whose billing period is blank or the proven
-    bill's (`_same_period`); anything else is left as it is. Off by `BILL_SUM_SWITCH`."""
+    one bill (`_one_bill`, review rounds 2 and 3) and an AI read whose billing period is not blank and
+    is the proven bill's (`_same_period`); anything else is left as it is. Off by `BILL_SUM_SWITCH`."""
     fields = out.get('fields') if isinstance(out, dict) else None
     if not isinstance(fields, dict) or out.get('error') or not bill_sum_check_on():
         return out
     proven = _proven_money(text)
-    if proven is None or not _one_bill(proven[0]) or not _same_period(fields.get('billing_period'), proven[0]):
+    if proven is None or not _one_bill(text) or not _same_period(fields.get('billing_period'), proven[0]):
         return out
     arrears, charge = proven[1][0], proven[1][1]
     want = {'amount': ai_money_cents(charge), 'unpaid_balance': ai_money_cents(arrears)}
