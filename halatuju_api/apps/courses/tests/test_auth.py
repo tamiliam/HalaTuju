@@ -236,3 +236,107 @@ class TestUnknownKidTokenIsAnonymous(TestCase):
                 '/api/v1/profile/', HTTP_AUTHORIZATION=f'Bearer {token}',
             )
         self.assertEqual(response.status_code, 401)
+
+
+# TD-1291: a JWKS key-fetch failure is "we could not check", never "no" and never "yes".
+_ES256_TOKEN = (
+    'eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6Im1hZGUtdXAta2lkIn0'
+    '.eyJzdWIiOiJ4In0.c2ln'
+)
+
+
+class _FetchFailsClient:
+    def get_signing_key_from_jwt(self, _token):
+        raise jwt.PyJWKClientConnectionError('Fail to fetch data from the url, err: "timed out"')
+
+
+@override_settings(ROOT_URLCONF='halatuju.urls')
+class TestJwksFetchFailureIsRetryable(TestCase):
+    """TD-1291: when the sign-in keys cannot be fetched a login door answers 503, not 401."""
+
+    def _get(self, path, client_obj=None):
+        with patch('halatuju.middleware.supabase_auth._get_jwks_client',
+                   return_value=client_obj or _FetchFailsClient()):
+            return APIClient().get(path, HTTP_AUTHORIZATION=f'Bearer {_ES256_TOKEN}')
+
+    def test_protected_student_door_answers_503(self):
+        response = self._get('/api/v1/profile/')
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.data['detail'].code, 'auth_unavailable')
+        self.assertIn('Please try again', response.json()['detail'])
+
+    def test_admin_role_answers_503_not_a_clear_no(self):
+        # The TD's case: a renewal's role check must not read as a 401 "no".
+        response = self._get('/api/v1/admin/role/')
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn('is_admin', response.json())
+
+    def test_real_client_timeout_answers_503(self):
+        # The real PyJWKClient, its network call timing out: proves the exception type mapping.
+        from jwt import PyJWKClient
+        real = PyJWKClient('https://jwks.example.invalid/auth/v1/.well-known/jwks.json')
+        with patch('urllib.request.OpenerDirector.open', side_effect=TimeoutError('timed out')):
+            response = self._get('/api/v1/profile/', client_obj=real)
+        self.assertEqual(response.status_code, 503)
+
+    def test_unknown_kid_still_401(self):
+        class UnknownKid:
+            def get_signing_key_from_jwt(self, _token):
+                raise jwt.PyJWKClientError('Unable to find a signing key that matches: "made-up-kid"')
+        self.assertEqual(self._get('/api/v1/profile/', client_obj=UnknownKid()).status_code, 401)
+
+    def test_public_door_stays_open_and_anonymous(self):
+        self.assertEqual(self._get('/api/v1/courses/').status_code, 200)
+
+    def test_no_token_still_401(self):
+        self.assertEqual(APIClient().get('/api/v1/profile/').status_code, 401)
+
+
+class TestJwksFetchFailureMiddleware(TestCase):
+    """TD-1291: the middleware never accepts the unverified token; it only flags it."""
+
+    def _run(self, client_obj):
+        from django.test import RequestFactory
+        from halatuju.middleware.supabase_auth import SupabaseAuthMiddleware
+        seen = {}
+
+        def view(req):
+            seen.update(user_id=req.user_id, auth_sub=req.auth_sub, claims=req.auth_claims,
+                        unavailable=req.auth_unavailable)
+            return None
+        request = RequestFactory().get('/', HTTP_AUTHORIZATION=f'Bearer {_ES256_TOKEN}')
+        with patch('halatuju.middleware.supabase_auth._get_jwks_client', return_value=client_obj):
+            SupabaseAuthMiddleware(view)(request)
+        return seen
+
+    def test_fetch_failure_flags_and_stays_anonymous(self):
+        seen = self._run(_FetchFailsClient())
+        self.assertEqual(seen, {'user_id': None, 'auth_sub': None, 'claims': None, 'unavailable': True})
+
+    def test_good_hs256_token_is_not_flagged(self):
+        from django.test import RequestFactory
+        from halatuju.middleware.supabase_auth import SupabaseAuthMiddleware
+        seen = {}
+        request = RequestFactory().get('/', HTTP_AUTHORIZATION=f'Bearer {_make_token()}')
+        with self.settings(SUPABASE_JWT_SECRET=TEST_JWT_SECRET):
+            SupabaseAuthMiddleware(lambda r: seen.update(u=r.user_id, f=r.auth_unavailable))(request)
+        self.assertEqual(seen, {'u': TEST_USER_ID, 'f': False})
+
+    def test_require_auth_answers_503_on_fetch_failure(self):
+        from django.test import RequestFactory
+        from halatuju.middleware.supabase_auth import require_auth
+        request = RequestFactory().get('/')
+        request.user_id = None
+        request.auth_unavailable = True
+        response = require_auth(lambda r: None)(request)
+        self.assertEqual(response.status_code, 503)
+        request.auth_unavailable = False
+        self.assertEqual(require_auth(lambda r: None)(request).status_code, 401)
+
+    def test_jwks_client_has_a_short_timeout(self):
+        from halatuju.middleware import supabase_auth
+        with patch.object(supabase_auth, '_jwks_client', None), \
+                self.settings(SUPABASE_URL='https://x.supabase.co'):
+            client = supabase_auth._get_jwks_client()
+        self.assertEqual(client.timeout, supabase_auth.JWKS_FETCH_TIMEOUT)
+        self.assertLess(supabase_auth.JWKS_FETCH_TIMEOUT, 30)

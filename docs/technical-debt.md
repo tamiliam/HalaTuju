@@ -872,6 +872,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1245** - The cockpit payload serves keys that no screen reads - low
 - **TD-1246** - Ask kind 'human' is handled by four readers but never created - low
 - **TD-1247** - The intake snapshot's form_data is always empty - low
+- ~~**TD-1291** - A failed fetch of the sign-in keys reads as "no token", so a blip still closes the admin page - low~~
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -13076,6 +13077,12 @@ Owner ruling the same day (`docs/decisions.md`, commit 46bb69f35): "confirm it a
 ### [TD-1247] The intake snapshot's form_data is always empty - low
 
 **Raised 17 Dec 2026 (flow map finding AB-F33; owner reply "yes"; found, not fixed).** The web sends `form_data` as an empty object (`applyPayload.ts` 92), so the frozen intake snapshot (`services/profile_sync.py` 150-212) always holds `{}` there. Only serializers read the snapshot. **Fix:** stop sending and storing the empty `form_data` part (keep old snapshots as they are). Do it with TD-1245. *(A - S)*
+
+### [TD-1291] A failed fetch of the sign-in keys reads as "no token", so a blip still closes the admin page - Low - FIXED (2026-12-17, batch 76)
+
+**Raised 2026-12-17, from the TD-1084 review (batch 47, round 2).** In `halatuju_api/halatuju/middleware/supabase_auth.py`, `jwt.PyJWTError` also caught `PyJWKClientConnectionError`, so when fetching the sign-in keys (JWKS) failed the request went on with no user. `admin/role/` then refused with 401 (`SupabaseIsAuthenticated`), which the web reads as a clear "no" (`lib/adminRoleAnswer.ts`, batch 47), so a key-fetch blip during a token renewal still closed the admin page. *(A - S)*
+
+**Fixed 2026-12-17 (batch 76).** The middleware catches `PyJWKClientConnectionError` (the key fetch failed or timed out) on its own, above `PyJWTError`: the request stays anonymous (the token is never accepted; `user_id`, `auth_sub` and `auth_claims` stay `None`) and `request.auth_unavailable` is set. `SupabaseIsAuthenticated` then raises the new `AuthUnavailable` (503, code `auth_unavailable`, "We could not check your sign-in just now. Please try again.") instead of 401; the `require_auth` decorator answers the same 503. A token that is really bad stays 401: an unknown key id (`PyJWKClientError`), a bad signature, an expired token, no token. A public door with the flagged token stays open and anonymous, as before. The key fetch now gives up after 10 s (`JWKS_FETCH_TIMEOUT`; PyJWT's default was 30 s). Not changed: when `SUPABASE_URL` is missing (no key client at all) the answer stays 401. The web needs batch 47 (`adminRoleAnswer.ts`, which reads 503 as "no answer, keep the page and ask again") for the admin page to stay open. Tests: `apps/courses/tests/test_auth.py` (`TestJwksFetchFailureIsRetryable`, `TestJwksFetchFailureMiddleware`; 7 fail without the fix). Auth work: adversarial review before push.
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 

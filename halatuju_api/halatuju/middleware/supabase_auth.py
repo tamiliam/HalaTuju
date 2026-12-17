@@ -10,13 +10,32 @@ from jwt import PyJWKClient
 from django.conf import settings
 from django.http import JsonResponse
 from rest_framework.authentication import BaseAuthentication
-from rest_framework.exceptions import NotAuthenticated
+from rest_framework import status
+from rest_framework.exceptions import APIException, NotAuthenticated
 from rest_framework.permissions import BasePermission
 
 logger = logging.getLogger(__name__)
 
 # JWKS client (caches keys automatically)
 _jwks_client = None
+
+#: Seconds to wait for the sign-in keys (JWKS) before giving up (TD-1291). PyJWT's own default is
+#: 30 s, which holds a request open long after the browser has stopped waiting; a give-up answers 503.
+JWKS_FETCH_TIMEOUT = 10
+
+AUTH_UNAVAILABLE_DETAIL = 'We could not check your sign-in just now. Please try again.'
+
+
+class AuthUnavailable(APIException):
+    """503: the sign-in keys could not be fetched, so the token could not be checked (TD-1291).
+
+    ⚠ NOT "you are signed in" and NOT "you are signed out". The request is still refused — an
+    unverified token is never accepted — but with a retryable 503, so the web keeps the person's
+    page and asks again instead of reading a key-fetch blip as a clear "no" (401).
+    """
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    default_detail = AUTH_UNAVAILABLE_DETAIL
+    default_code = 'auth_unavailable'
 
 
 def _get_jwks_client():
@@ -25,7 +44,8 @@ def _get_jwks_client():
     if _jwks_client is None:
         supabase_url = getattr(settings, 'SUPABASE_URL', '')
         if supabase_url:
-            _jwks_client = PyJWKClient(f"{supabase_url}/auth/v1/.well-known/jwks.json")
+            _jwks_client = PyJWKClient(f"{supabase_url}/auth/v1/.well-known/jwks.json",
+                                       timeout=JWKS_FETCH_TIMEOUT)
     return _jwks_client
 
 
@@ -114,6 +134,9 @@ class SupabaseAuthMiddleware:
         # out. A view that needs a claim this middleware does not copy (TD-207: `amr`) reads it
         # here rather than decoding the token itself.
         request.auth_claims = None
+        # True only when a Bearer token came in but the sign-in keys could not be fetched (TD-1291).
+        # The request stays anonymous; a door that needs a login answers 503 instead of 401.
+        request.auth_unavailable = False
 
         # Extract token from Authorization header
         auth_header = request.headers.get('Authorization', '')
@@ -178,6 +201,14 @@ class SupabaseAuthMiddleware:
                 logger.warning("JWT token expired")
                 # Don't block - let the view decide how to handle
 
+            except jwt.PyJWKClientConnectionError as e:
+                # TD-1291: the JWKS fetch failed or timed out — we do not know whether the token
+                # is good. Stay anonymous (never accept it), but flag it so a door that needs a
+                # login answers a retryable 503, not the clear "no" of a 401. Must sit ABOVE
+                # `PyJWTError`, which it subclasses. An unknown kid is NOT this (it stays 401).
+                logger.warning(f"JWKS fetch failed; sign-in cannot be checked: {e}")
+                request.auth_unavailable = True
+
             except jwt.PyJWTError as e:
                 # PyJWTError also covers PyJWKClientError (unknown kid / JWKS fetch failure),
                 # which is NOT an InvalidTokenError and used to surface as a 500.
@@ -200,6 +231,9 @@ def require_auth(view_func):
     """
     def wrapper(request, *args, **kwargs):
         if not request.user_id:
+            if getattr(request, 'auth_unavailable', False):   # TD-1291
+                return JsonResponse({'error': AUTH_UNAVAILABLE_DETAIL, 'code': 'auth_unavailable'},
+                                    status=503)
             return JsonResponse(
                 {'error': 'Authentication required'},
                 status=401
@@ -231,11 +265,14 @@ class SupabaseIsAuthenticated(BasePermission):
     """
     DRF permission class for class-based views that require Supabase auth.
 
-    Raises 401 Unauthorized if request.user_id is not set by the middleware.
+    Raises 401 Unauthorized if request.user_id is not set by the middleware — or 503
+    (`AuthUnavailable`, TD-1291) when a token came in but the sign-in keys could not be fetched.
     """
 
     def has_permission(self, request, view):
         if request.user_id is None:
+            if getattr(request, 'auth_unavailable', False):
+                raise AuthUnavailable()
             raise NotAuthenticated('Authentication required.')
         return True
 
