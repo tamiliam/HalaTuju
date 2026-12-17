@@ -179,6 +179,16 @@ def semester_hand_off(doc_type: str, image, content_type: str):
     return read_semester(image, content_type)
 
 
+def bill_sum_checked(doc_type: str, ocr_text: str, out: dict) -> dict:
+    """TD-1425: an AI read of an electricity bill's TEXT whose two money figures disagree with the
+    bill's own proven summary is corrected (`doc_parse_tnb.check_ai_bill_sums`). Every other read,
+    and a bill with no proven summary, is returned as it is."""
+    if doc_type != 'electricity_bill' or not (ocr_text or '').strip():
+        return out
+    from ..doc_parse_tnb import check_ai_bill_sums
+    return check_ai_bill_sums(ocr_text, out)
+
+
 def extract_document_fields(ocr_text: str, doc_type: str, *, image: Optional[bytes] = None,
                             content_type: str = '', **offer_context) -> dict:
     """Gemini extracts the per-doc-type fields. Pass ``image`` to read the document
@@ -228,7 +238,8 @@ def extract_document_fields(ocr_text: str, doc_type: str, *, image: Optional[byt
     raw, topics = data.pop('warnings', []) or [], data.pop(_TOPICS_KEY, None)   # topics never land in fields
     if doc_type != 'salary_slip':
         warnings = _drop_expected_warnings(doc_type, raw)
-        return {'fields': _sanitize_extracted_fields(doc_type, data), 'warnings': warnings, 'error': ''}
+        out = {'fields': _sanitize_extracted_fields(doc_type, data), 'warnings': warnings, 'error': ''}
+        return bill_sum_checked(doc_type, ocr_text, out)
     warnings, topics = drop_expected_warnings_aligned(doc_type, raw, topics)   # case 1048: pairs stay aligned
     out = {'fields': _sanitize_extracted_fields(doc_type, data), 'warnings': warnings, 'error': ''}
     return {**out, _TOPICS_KEY: topics} if topics is not None else out

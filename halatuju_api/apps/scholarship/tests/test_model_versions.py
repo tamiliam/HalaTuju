@@ -299,6 +299,11 @@ _NOT_A_MODEL_VERSION = {
         'currency (`income_engine.utilities._bill_as_of`); the photo lane is switched off. The '
         "genuineness cascade is its own registered model ('electricity_doc'). Registration "
         'unchanged: to register it, add it to MODELS.',
+    'apps/scholarship/doc_parse_tnb.py:BILL_SUM_CHECK_VERSION':
+        'TD-1425: the money check on an AI read of a TNB bill. When the bill text proves its own '
+        'summary (the photo reader\'s money proof), the AI\'s current charge and arrears are set to '
+        'the proven figures, and the read is stamped bill_sum_check. A field-read correction, not a '
+        "scorer; the genuineness cascade is its own registered model ('electricity_doc').",
     'apps/scholarship/doc_parse_epf.py:EPF_PARSER_VERSION':
         'The OCR-first EPF statement field read (OCR to fields), stamped on the stored read. A '
         'reader, not a scorer; the income engine decides from its figures. To register it, add '

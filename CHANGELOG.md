@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Batch 75 (2026-12-17, branch td/batch-75, not live; api)
+
+- fix: TD-1425 (partly) an AI read of a TNB electricity bill is checked against the bill's own summary box. When the bill text proves its summary (the photo reader's money proof: TNB, adds up to the sen, rounding within 5 sen, charge not negative, itemised Caj Semasa agrees), an amount read as the arrears is swapped back (amount = Caj Semasa, unpaid balance = Tunggakan) and any other disagreeing figure is set to the proven one, with a plain note and the stamp `bill_sum_check` (`doc_parse_tnb.BILL_SUM_CHECK_VERSION` 1.0.0). From the next read of an affected bill, the officer's utility figures (per head, bills vs income) and the arrears hardship signal change. Screen change: yes, officer figures only. The photo reader's own behaviour and `ELECTRICITY_PARSER_VERSION` are unchanged. Tests: `test_bill_sum_check.py`. New TD-1426 (water bills have no such check).
+
 ### fix: an old case's held pension counts as income (2026-12-16, branch fix/td-1174-pension-income, not live; api)
 
 - TD-1174 part (a), owner ruling "pc1" (16 Dec 2026): on an old case, the pension paper (payslip slot) of a retired or unable parent the stored ticks leave out now joins the after-submit household sum, read exactly as a payslip (over the line = Rule not met; unreadable = red; being read = pending), through the new `family_earners.pension_sum_roles`. No card, IC or Relationship ask of its own. New cases, unsubmitted, frozen and decided cases, and `derivation_off` unchanged; off the salary route a blank-tagged slip is never counted twice. Verdict engine 2026-12-16.3 to 2026-12-16.4 (main's 2026-12-16.3 is part 2.5's EPF average fit; TD-1174 took its own number at the merge).

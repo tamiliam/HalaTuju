@@ -198,7 +198,8 @@ _EX_KEPT = ('parser_version', 'stpm_rows_from_entry', 'stpm_rows_sign_from_point
             'exam_year_read', _WARNING_TOPICS_KEY,
             'semester_reader_version', 'semester_reader_inputs',   # semester method Phase 1: the stamp
             _HIGHER_PAGES_KEY,   # which pages of a higher-results PDF were read
-            'ai_read_refused')   # audit 14 part 2.5: epf_contribution_fallback.REFUSED_KEY (no page shows it)
+            'ai_read_refused',   # audit 14 part 2.5: epf_contribution_fallback.REFUSED_KEY (no page shows it)
+            'bill_sum_check')    # TD-1425: doc_parse_tnb.BILL_SUM_CHECK_KEY, the stamp on a corrected bill read
 
 
 def _read_results_slip(doc, ocr, _o, image_fn, pre_words):

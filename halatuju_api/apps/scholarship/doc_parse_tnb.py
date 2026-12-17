@@ -345,8 +345,10 @@ def pdf_bill_date(lines: list, period: str) -> str:
     return nxt if 0 <= (issued - ends).days <= 31 else ''
 
 
-def parse_tnb_photo(text: str) -> Optional[dict]:
-    """The photo-layout TNB full bill (the module docstring's rules), or None → Gemini."""
+def _proven_money(text: str) -> Optional[tuple]:
+    """``(lines, summary)`` when the bill passes the photo reader's MONEY proof (the TNB gate, a
+    summary box that reconciles to the sen, a charge that is not negative, the itemised Caj Semasa
+    agreeing), else None. Shared by `parse_tnb_photo` and the AI-read check `check_ai_bill_sums`."""
     if not has(text, *_TNB_RE) or has(text, *_NOT_TNB_RE) or not all(has(text, p) for p in _GRAMMAR):
         return None
     lines = [ln for ln in _lines(text) if ln]
@@ -355,9 +357,79 @@ def parse_tnb_photo(text: str) -> Optional[dict]:
         return None
     if not _itemised_charge_agrees(lines, summary[2], summary[1]):
         return None
+    return lines, summary
+
+
+def parse_tnb_photo(text: str) -> Optional[dict]:
+    """The photo-layout TNB full bill (the module docstring's rules), or None → Gemini."""
+    proven = _proven_money(text)
+    if proven is None:
+        return None
+    lines, summary = proven
     period = _billing_period(lines)
     holder, bill_date = _holder(lines), _bill_date(lines, period)
     if holder is None or not bill_date:
         return None
     return {'name': holder[0], 'address': holder[1], 'amount': f'RM{summary[1]}',
             'unpaid_balance': f'RM{summary[0]}', 'billing_period': period, 'bill_date': bill_date}
+
+
+# ── TD-1425 (batch 75): the money check on an AI read of a TNB bill ───────────────────────────────
+# A photo bill the reader above hands on (a holder, period or date it cannot prove, or its switch
+# off) goes to the AI, which once stored the ARREARS (Tunggakan) as the current charge. When the
+# bill text passes the reader's own MONEY proof, the AI's two money figures must agree with it.
+
+#: The version of the check, stamped (``BILL_SUM_CHECK_KEY``) on an AI read it corrects.
+BILL_SUM_CHECK_VERSION = '1.0.0'
+BILL_SUM_CHECK_KEY = 'bill_sum_check'
+_AI_MONEY_RE = re.compile(r'(-)?\s*(?:RM)?\s*(-)?\s*(\d[\d,]*)(?:\.(\d{1,2}))?', re.IGNORECASE)
+
+
+def ai_money_cents(value) -> Optional[int]:
+    """A money figure as the AI writes it ('RM48.21', 'RM 48.21', '48.21', 'RM -0.01',
+    '-RM0.01', '1,234.5') → signed cents. None for a blank, or anything else (a word, two
+    figures): such a value cannot be shown to agree."""
+    m = _AI_MONEY_RE.fullmatch(str(value or '').strip())
+    if not m or (m.group(1) and m.group(2)):
+        return None
+    cents = int(m.group(3).replace(',', '')) * 100 + int((m.group(4) or '0').ljust(2, '0'))
+    return -cents if (m.group(1) or m.group(2)) else cents
+
+
+def _blank(value) -> bool:
+    return not str(value or '').strip()
+
+
+def check_ai_bill_sums(text: str, out: dict) -> dict:
+    """``out`` (an AI read: fields / warnings / error) checked against the bill's proven summary.
+    No proof (any step of `_proven_money` fails, no total included) or a read that agrees → ``out``
+    unchanged. The amount is the printed arrears and the unpaid balance is blank, the charge or the
+    arrears (a swap) → amount = Caj Semasa, unpaid_balance = Tunggakan, as `parse_tnb_photo` writes
+    them. Any other disagreement → each disagreeing figure set to the proven one; it is NOT blanked,
+    because a blank amount re-asks the student for the bill (`bill_followups` 'amount_unreadable')
+    when the bill itself proves the figure. Outside a swap a blank is never filled. A changed read
+    gets a plain note and the stamp."""
+    fields = out.get('fields') if isinstance(out, dict) else None
+    proven = _proven_money(text) if isinstance(fields, dict) and not out.get('error') else None
+    if proven is None:
+        return out
+    arrears, charge = proven[1][0], proven[1][1]
+    want = {'amount': ai_money_cents(charge), 'unpaid_balance': ai_money_cents(arrears)}
+    got = {k: fields.get(k) for k in want}
+    wrong = [k for k in want if not _blank(got[k]) and ai_money_cents(got[k]) != want[k]]
+    if not wrong:
+        return out
+    shown = f'current charge RM{charge}, arrears RM{arrears}'
+    proof, rest = {'amount': f'RM{charge}', 'unpaid_balance': f'RM{arrears}'}, got['unpaid_balance']
+    if (ai_money_cents(got['amount']) == want['unpaid_balance'] != want['amount']
+            and (_blank(rest) or ai_money_cents(rest) in (want['amount'], want['unpaid_balance']))):
+        new, action = proof, 'swapped'
+        note = (f'The arrears had been read as the current charge. The bill\'s own summary adds up '
+                f'({shown}), so those figures are used.')
+    else:
+        new, action = {k: proof[k] for k in wrong}, 'corrected'
+        note = (f'This read did not match the bill\'s own summary, which adds up ({shown}), so the '
+                'summary\'s figures are used.')
+    stamp = {'version': BILL_SUM_CHECK_VERSION, 'action': action, 'changed': sorted(new)}
+    return {**out, 'fields': {**fields, **new}, 'warnings': list(out.get('warnings') or []) + [note],
+            BILL_SUM_CHECK_KEY: stamp}
