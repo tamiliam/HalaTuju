@@ -874,6 +874,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1247** - The intake snapshot's form_data is always empty - low
 - **TD-1248** - A document re-read overwrites the old read with no copy kept - medium
 - **TD-1249** - One semester slip was paid for twice in the 6 Dec re-read; its pass mark was lost between runs - low
+- **TD-1458** - A utility bill in another person's name is red and asks the student whose it is - low
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the
@@ -13088,6 +13089,12 @@ Owner ruling the same day (`docs/decisions.md`, commit 46bb69f35): "confirm it a
 ### [TD-1249] One semester slip was paid for twice in the 6 Dec re-read; its pass mark was lost between runs - low
 
 **Raised 17 Dec 2026 (found by the SEM-00 pre-flight; found, not fixed).** The 6 Dec runs used pass `reextract_2026_12_semester`. Doc 1780 was read at 09:03 (execution dz8k9) and again at 12:18 (execution fbzjq), because its pass mark from the first run was gone by the second. Cost is small (one Gemini call), but a lost pass mark means a re-run can pay twice for every document. **Fix:** find what clears the pass mark between runs (a later write to the same row, or a re-upload path), add a test that a second run of the same pass skips a document read by the first. *(A - S)*
+
+## Raised 17 Dec 2026 - batch 85, the utility-bill holder ruling (TD-1458)
+
+### [TD-1458] A utility bill in another person's name is red and asks the student whose it is - low - PARTLY FIXED 2026-12-17 (batch 85)
+
+**Raised 17 Dec 2026 (request #1219, owner ruling "a").** A bill in another person's name is fine. Before: the bill's Name chip went red (the document showed Problem), Check 2 asked the student `utility_holder_unknown` ("Whose name is on your utility bill?"), and the student was told to "tell us who this person is in your family list". **Part A, server (batch 85, 17 Dec 2026):** `doc_chips._bill_name_status` serves a grey, neutral Name chip (status `unknown`, reason `unrelated`) for officer and student, so the pill never counts it; a wrong document type still caps it red. `doc_chips_student._BILL_ACTION` loses the ('name', 'red') fix-your-family-list row. `utility_holder_unknown` is no longer a Check 2 question (`check2_queries._CLARIFY_ORDER`, the gap raise and its import; `check2_specs.CLARIFY_SPECS` and `GOVERNED_BY`); an old open item closes as system on the next sync, an answered one is left as it is. The quiet officer note stays (`anomaly_engine._detect_utility_holder_unknown`, `interview_completeness.CHECK2_OWNED_ANOMALIES`). `services/query_item_titles.TITLES` keeps its row: `test_query_email_items` pins it to the web's `scholarship.actionCentre.item` keys, which stay so old answered items still read right. Unchanged: `utility_address_mismatch`, the arrears signal, every bill Date rule. Tests: `test_doc_chips_bills.py`, `test_check2_queries.py`, the shared `doc_chip_parity.json`. **Left open, Part B (web):** the grey chip words "In another person's name" for officers and students, the web chip rule (`cockpitDocFacts.ts`) to match the parity fixture, and the officer verdict line `admin.scholarship.verdict.item.utility_holder_unknown` without "the student has been asked" (en, then ms and ta by script). A phone check is needed before live. *(A - S)*
 
 ## Known limits (accepted by the owner, 14 Dec 2026)
 

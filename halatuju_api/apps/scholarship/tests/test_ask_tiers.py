@@ -101,7 +101,7 @@ class TestApprovedTable(SimpleTestCase):
         self.assertEqual(ask_tiers.weight_for(_item('officer', 'water_bill_recheck', doc_type='water_bill')), I)
 
     def test_questions_keep_their_place(self):
-        for code, kind in (('utility_holder_unknown', 'clarify'), ('high_utility_expense', 'clarify'),
+        for code, kind in (('utility_address_mismatch', 'clarify'), ('high_utility_expense', 'clarify'),
                            ('pathway_confirm', 'confirm'), ('nric_mismatch', 'confirm')):
             self.assertEqual(ask_tiers.weight_for(_item('check2', code, kind=kind)), I)
 

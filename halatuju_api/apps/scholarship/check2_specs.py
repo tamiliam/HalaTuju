@@ -18,7 +18,8 @@ CLARIFY_SPECS = {
     'transport_cost_unknown': {'fact': 'other'},
     # #8 — utility-bill consistency (NOT completeness gaps; sourced from the income engine
     # in `sync_check2_queries`). One-line, non-sensitive, factual → a fair student query.
-    'utility_holder_unknown':   {'fact': 'income'},
+    # 'utility_holder_unknown' was removed (owner, request #1219, TD-1458): a bill in another
+    # person's name is fine, so it is no longer asked; the officer keeps a quiet anomaly note.
     'utility_address_mismatch': {'fact': 'income'},
     # Full-household-income completeness (reviewer-query automation S1): a parent whose slot
     # is BLANK → ask their work/status (the "why one earner" question). Sourced from the income
@@ -178,7 +179,6 @@ GOVERNED_BY = {
     'sibling_level_unknown': _FAMILY,
     'device_status_unknown': _FUNDING,
     'transport_cost_unknown': _FUNDING,
-    'utility_holder_unknown': _BILLS,
     'utility_address_mismatch': _BILLS,
     'father_status_unknown': _FAMILY,
     'mother_status_unknown': _FAMILY,

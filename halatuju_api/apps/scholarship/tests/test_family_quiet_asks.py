@@ -54,7 +54,7 @@ NOT_FAMILY = {
     'school_leaving_cert_missing': 'academic document', 'semester_result_missing': 'academic document',
     'income_doc_stale': 'any old payslip, whoever it belongs to',
     'water_bill_recheck': 'a bill', 'electricity_bill_recheck': 'a bill', 'utility_bill_missing': 'a bill',
-    'utility_holder_unknown': 'a bill', 'utility_address_mismatch': 'a bill',
+    'utility_address_mismatch': 'a bill',
     'high_utility_expense': 'bills against the declared income', 'high_utility_expense_str': 'bills',
     'high_utility_expense_noincome': 'bills',
     'income_proof_missing': 'the STR document itself', 'str_not_current': 'the STR year',

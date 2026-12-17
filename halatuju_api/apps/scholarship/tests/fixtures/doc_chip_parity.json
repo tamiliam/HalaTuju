@@ -2857,8 +2857,8 @@
    "chips": [
     {
      "key": "name",
-     "status": "not",
-     "state": "red",
+     "status": "unknown",
+     "state": "grey",
      "kind": "fact"
     },
     {
@@ -12485,7 +12485,7 @@
    ]
   },
   {
-   "name": "student electricity bill unrelated holder is red",
+   "name": "student electricity bill unrelated holder is grey",
    "doc": {
     "id": 9061,
     "doc_type": "electricity_bill",
@@ -12509,9 +12509,9 @@
    "chips": [
     {
      "key": "name",
-     "status": "not",
-     "state": "red",
-     "student_action": "fix_entry",
+     "status": "unknown",
+     "state": "grey",
+     "student_action": "none",
      "kind": "fact",
      "label": "scholarship.docs.utilityCheck.name"
     },

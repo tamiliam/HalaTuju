@@ -57,9 +57,21 @@ class OfficerBillChipTests(SimpleTestCase):
         self.assertEqual(states(O.chips_for(bill()))['name'], 'green')
         self.assertEqual(states(O.chips_for(bill(name='')))['name'], 'grey')
         self.assertEqual(states(O.chips_for(bill(name=None)))['name'], 'grey')
-        self.assertEqual(states(O.chips_for(bill(name_note='unrelated')))['name'], 'red')
-        # 'unrelated' wins even if the engine also served a name
-        self.assertEqual(states(O.chips_for(bill(name='', name_note='unrelated')))['name'], 'red')
+        # TD-1458 (owner, request #1219): another person's name is grey and neutral, never red
+        self.assertEqual(states(O.chips_for(bill(name_note='unrelated')))['name'], 'grey')
+        self.assertEqual(states(O.chips_for(bill(name='', name_note='unrelated')))['name'], 'grey')
+
+    def test_another_persons_name_is_grey_with_its_reason_and_never_a_problem(self):
+        for module in (O, S):
+            with self.subTest(module=module.__name__):
+                chips = module.chips_for(bill(name_note='unrelated'))
+                name = [c for c in chips if c['key'] == 'name'][0]
+                self.assertEqual((name['status'], name['state'], name['reason']), ('unknown', 'grey', 'unrelated'))
+                self.assertEqual(name['student_action'], 'none')
+                self.assertEqual(module.pill_for(chips), 'verified')     # the other chips are green
+        # A wrong document type still caps the Name chip red.
+        capped = O.chips_for(bill(auth='not_water_bill', name_note='unrelated'))
+        self.assertEqual(states(capped)['name'], 'red')
 
     def test_known_gap_name_is_green_with_nothing_to_compare(self):
         """PINNED EDGE, see docs/document-chip-standard.md "Known gaps" (Name with no reference name).
@@ -102,7 +114,7 @@ class StudentBillChipTests(SimpleTestCase):
                 self.assertEqual(student, officer)
 
     def test_the_action_table(self):
-        self.assertEqual(self.actions(bill(name_note='unrelated'))['name'], ('red', 'fix_entry'))
+        self.assertEqual(self.actions(bill(name_note='unrelated'))['name'], ('grey', 'none'))   # TD-1458
         self.assertEqual(self.actions(bill(address_status='mismatch'))['address'], ('red', 'fix_entry'))
         for word in ('unconfirmed', 'unreadable', 'not_found'):
             self.assertEqual(self.actions(bill(address_status=word))['address'], ('amber', 'we_check'))

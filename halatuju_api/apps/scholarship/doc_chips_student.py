@@ -228,9 +228,9 @@ def _income_proof_checklist(doc, c):
 
 _BILL_TYPES = ('water_bill', 'electricity_bill')
 _U = _D + 'utilityCheck.'
-# Sprint 2 (owner 2026-11-28): what the student does about each amber / red bill chip.
+# Sprint 2 (owner 2026-11-28): what the student does about each amber / red bill chip. A bill in
+# another person's name is a grey Name chip with nothing to do (owner, request #1219, TD-1458).
 _BILL_ACTION = {
-    ('name', 'red'): 'fix_entry',          # tell us who this person is in your family list
     ('address', 'red'): 'fix_entry',       # correct your address, or upload a bill for your home
     ('address', 'amber'): 'we_check',
     ('date', 'red'): 'add_doc',            # add your latest bill

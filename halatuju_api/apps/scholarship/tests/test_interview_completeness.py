@@ -103,7 +103,7 @@ class TestTheAgendaIsTheCockpitsAgenda(TestCase):
         with patch(_ANOMALIES, return_value=flags):
             keys = agenda_keys(app)
         self.assertIn('household_size_one', keys)
-        self.assertIn('utility_holder_unknown', keys)      # its Check-2 query is NOT open
+        self.assertIn('utility_holder_unknown', keys)      # no Check-2 query open (none is raised since TD-1458)
         self.assertNotIn('device_in_funding', keys)        # Check 2 is already asking it
         self.assertNotIn('vision_nric_mismatch', keys)     # the serializer dedupes it
         self.assertIn('gap_one', keys)                     # the stored AI gap

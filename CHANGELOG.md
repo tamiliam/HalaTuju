@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Batch 85 (2026-12-17, branch td/batch-85, not live; api part A)
+
+- fix: TD-1458 part A (request #1219, owner ruling "a"): a utility bill in another person's name is fine. Its Name chip is grey and neutral (status `unknown`, reason `unrelated`) for officer and student, so the document never shows Problem for it; a wrong document type still caps it red (`doc_chips._bill_name_status`). The student's "tell us who this person is in your family list" fix is gone (`doc_chips_student._BILL_ACTION`).
+- fix: TD-1458 part A: `utility_holder_unknown` is no longer a Check 2 question (`check2_queries`, `check2_specs`); an old open item closes as system on the next sync, an answered one stays. The quiet officer note stays (`anomaly_engine`, `interview_completeness.CHECK2_OWNED_ANOMALIES`); the email title row stays so old items still read right. `utility_address_mismatch`, the arrears signal and every bill Date rule are unchanged. Parity fixture updated (two bill cases).
+- Part B (web) is still to come: the grey words "In another person's name", the web chip rule, and the officer verdict line without "the student has been asked". A phone check is needed before live.
+
 ### fix: an old case's held pension counts as income (2026-12-16, branch fix/td-1174-pension-income, not live; api)
 
 - TD-1174 part (a), owner ruling "pc1" (16 Dec 2026): on an old case, the pension paper (payslip slot) of a retired or unable parent the stored ticks leave out now joins the after-submit household sum, read exactly as a payslip (over the line = Rule not met; unreadable = red; being read = pending), through the new `family_earners.pension_sum_roles`. No card, IC or Relationship ask of its own. New cases, unsubmitted, frozen and decided cases, and `derivation_off` unchanged; off the salary route a blank-tagged slip is never counted twice. Verdict engine 2026-12-16.3 to 2026-12-16.4 (main's 2026-12-16.3 is part 2.5's EPF average fit; TD-1174 took its own number at the merge).

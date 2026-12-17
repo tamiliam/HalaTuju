@@ -65,7 +65,7 @@ _CLARIFY_ORDER = [
     'spm_year_unknown',
     'reporting_date_unknown',
     'device_status_unknown', 'transport_cost_unknown',
-    'utility_holder_unknown', 'utility_address_mismatch',
+    'utility_address_mismatch',   # utility_holder_unknown left (owner, request #1219, TD-1458)
     'high_utility_expense', 'high_utility_expense_noincome',   # consumption signal, lowest
     'high_utility_expense_str',                                  # priority (TD-306: one slot)
 ]
@@ -103,7 +103,7 @@ def _gap_sets(application):
     side-effect-free computation behind ``sync_check2_queries`` and ``clarify_overflow_count``.
     ``gaps`` = clarify-able + status codes; ``proof_wanted`` = the (uncapped) doc-request codes."""
     from .income_engine import (
-        utility_holder_unknown, utility_address_mismatch, household_status_gaps,
+        utility_address_mismatch, household_status_gaps,
         stale_income_proof, sibling_tertiary_funding_unknown,
         unemployment_detail_gap,
         # V4 — promoted human ask-themes (audit §E).
@@ -129,9 +129,9 @@ def _gap_sets(application):
     gaps = {g['code'] for g in completeness_gaps(application)}
     if spm_exam_year_unknown(application):          # read slip, no anchorable exam year (#12)
         gaps.add('spm_year_unknown')
-    # Utility-bill consistency (whose bill / address differs) — same helpers the officer flags use.
-    if utility_holder_unknown(application):
-        gaps.add('utility_holder_unknown')
+    # Utility-bill consistency (the address differs) — the same helper the officer flag uses. A bill
+    # in another person's name is NOT asked (owner, request #1219, TD-1458, 17 Dec 2026): it is fine,
+    # the officer keeps a quiet note (anomaly_engine), and an old open ask closes on the next sync.
     if utility_address_mismatch(application):
         gaps.add('utility_address_mismatch')
     if sibling_tertiary_funding_unknown(application):   # sibling in tertiary → funding clarify

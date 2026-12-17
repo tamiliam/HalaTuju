@@ -45,7 +45,7 @@ CASES = [
     ('useful check2 utility ask', 'check2', 'utility_bill_missing', 'doc', 'electricity_bill', False),
     ('important check2 doc ask', 'check2', 'father_income_proof_missing', 'doc', 'payslip', True),
     ('recent letter ask', 'check2', 'recent_letter_needed', 'doc', 'offer_letter', True),
-    ('check2 question', 'check2', 'utility_holder_unknown', 'clarify', '', True),
+    ('check2 question', 'check2', 'utility_address_mismatch', 'clarify', '', True),
     ('check2 confirm', 'check2', 'pathway_confirm', 'confirm', '', True),
     ('check2 human item', 'check2', 'father_income_proof_missing', 'human', '', False),
     ("reviewer's EPF request", 'officer', 'officer_doc_1', 'doc', 'epf', True),

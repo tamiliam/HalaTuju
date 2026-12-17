@@ -310,8 +310,10 @@ def _detect_parent_ic_underage(application) -> Optional[Anomaly]:
 # ─── #8/#9 verification soft-signals (utility holder/address + payslip-vs-EPF) ──
 
 def _detect_utility_holder_unknown(application) -> Optional[Anomaly]:
-    """#8: a water/electricity bill is in a stranger's name — matches neither the student
-    nor any uploaded parent IC. Raise a 'who is this?' question for the interview."""
+    """#8: a water/electricity bill is in another person's name — matches neither the student
+    nor any uploaded parent IC. A quiet officer note only (owner, request #1219, TD-1458,
+    17 Dec 2026): the bill is fine, the student is no longer asked (no Check 2 question), and the
+    bill's Name chip is grey, never red."""
     from . import income_engine
     name = income_engine.utility_holder_unknown(application)
     if not name:

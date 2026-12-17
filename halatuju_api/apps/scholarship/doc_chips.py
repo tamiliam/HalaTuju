@@ -348,12 +348,15 @@ _BILL_DATE = {'current': 'verified', 'ageing': 'partial', 'stale': 'not'}
 
 
 def _bill_name_status(c):
-    """The bill's Name chip, read from what ``utility_check`` serves (no new query): red when the
-    holder is ``unrelated`` to the family, grey when the bill has no name, else green.
+    """The bill's Name chip, read from what ``utility_check`` serves (no new query): grey and neutral
+    when the holder is ``unrelated`` to the family ("In another person's name"), grey when the bill
+    has no name, else green. Owner ruling (request #1219, TD-1458, 17 Dec 2026): a bill in another
+    person's name is fine, so it is never red and never makes the document a Problem (the pill
+    skips grey chips). A wrong document type still caps it red (``_fc``).
     Known gap (docs/document-chip-standard.md, "Known gaps"): green also covers the rare case where
     there was no reference name at all to compare against (a student profile with no name)."""
     if _word(_get(c, 'name_note')) == 'unrelated':
-        return 'not', 'unrelated'
+        return 'unknown', 'unrelated'
     if _trim(_get(c, 'name')):
         return 'verified', 'family'
     return 'unknown', 'no_name'

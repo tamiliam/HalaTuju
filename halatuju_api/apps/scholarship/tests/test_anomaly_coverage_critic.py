@@ -118,5 +118,10 @@ class TestEveryFlagIsRouted(SimpleTestCase):
         codes, _ = produced_codes()
         self.assertEqual(sorted(set(CHECK2_OWNED_ANOMALIES) - codes), [],
                          'a Check-2 bridge entry for a flag the engine never produces')
-        self.assertEqual(sorted(set(CHECK2_OWNED_ANOMALIES.values()) - set(check2_queries.CLARIFY_SPECS)), [],
+        # A RETIRED query keeps its bridge entry on purpose: an item a student already answered still
+        # owns the flag (lead ruling, TD-1458: utility_holder_unknown is no longer asked, 17 Dec 2026).
+        retired = {'utility_holder_unknown'}
+        self.assertEqual(sorted(set(CHECK2_OWNED_ANOMALIES.values()) - set(check2_queries.CLARIFY_SPECS)
+                                - retired), [],
                          'a Check-2 bridge entry pointing at a query Check 2 never asks')
+        self.assertEqual(retired & set(check2_queries.CLARIFY_SPECS), set(), 'a retired query is asked again')

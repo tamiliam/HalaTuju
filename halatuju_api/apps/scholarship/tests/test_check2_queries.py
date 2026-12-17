@@ -415,8 +415,9 @@ class TestHouseholdProofQueries(_Base):
 
 
 class TestUtilityClarifyQueries(_Base):
-    """#8: the utility holder/address consistency checks also surface as student
-    clarify queries (dark until CHECK2_STUDENT_QUERIES_ENABLED gates the call sites)."""
+    """#8: the utility address consistency check also surfaces as a student clarify query (dark
+    until CHECK2_STUDENT_QUERIES_ENABLED gates the call sites). A bill in another person's name is
+    NOT asked (owner, request #1219, TD-1458): the officer keeps a quiet anomaly note only."""
 
     def _add_water_bill(self, *, name='', address_match=''):
         from apps.scholarship.models import ApplicantDocument
@@ -426,10 +427,17 @@ class TestUtilityClarifyQueries(_Base):
             vision_address_match=address_match, vision_fields_run_at=timezone.now(),
         )
 
-    def test_stranger_bill_raises_holder_query(self):
+    def test_stranger_bill_raises_no_holder_query(self):
+        # TD-1458: a bill in another person's name is fine, so the student is never asked whose it is.
         self._add_water_bill(name='STRANGER PERSON')
         sync_check2_queries(self.app)
-        self.assertIn('utility_holder_unknown', self._codes())
+        self.assertNotIn('utility_holder_unknown', self._codes())
+
+    def test_stranger_bill_keeps_the_quiet_officer_note(self):
+        from apps.scholarship.anomaly_engine import detect_anomalies
+        self._add_water_bill(name='STRANGER PERSON')
+        codes = [a['code'] for a in detect_anomalies(self.app)]
+        self.assertIn('utility_holder_unknown', codes)
 
     def test_address_mismatch_raises_address_query(self):
         self._add_water_bill(address_match='mismatch')
@@ -452,18 +460,24 @@ class TestUtilityClarifyQueries(_Base):
         sync_check2_queries(self.app)
         self.assertNotIn('utility_holder_unknown', self._codes())
 
-    def test_holder_query_auto_resolves_when_bill_replaced(self):
+    def test_an_old_open_holder_query_closes_on_the_next_sync(self):
+        # TD-1458: an item raised before the change closes as system on the next sync, even while
+        # the bill is still in another person's name; an answered one is left as it is.
         self._add_water_bill(name='STRANGER PERSON')
-        sync_check2_queries(self.app)
-        item = self.app.resolution_items.get(code='utility_holder_unknown')
-        self.assertEqual(item.status, 'open')
-        # The stranger bill is swept and a parent's bill uploaded → the gap clears.
-        self.app.documents.filter(doc_type='water_bill').delete()
-        self._add_water_bill(name=self.profile.name)
+        item = ResolutionItem.objects.create(application=self.app, source='check2', fact='income',
+                                             code='utility_holder_unknown', kind='clarify')
         sync_check2_queries(self.app)
         item.refresh_from_db()
-        self.assertEqual(item.status, 'resolved')
-        self.assertEqual(item.resolved_by, 'system')
+        self.assertEqual((item.status, item.resolved_by), ('resolved', 'system'))
+
+    def test_an_old_answered_holder_query_is_left_as_it_is(self):
+        self._add_water_bill(name='STRANGER PERSON')
+        item = ResolutionItem.objects.create(
+            application=self.app, source='check2', fact='income', code='utility_holder_unknown',
+            kind='clarify', status='resolved', resolved_by='student', resolution_text='My uncle.')
+        sync_check2_queries(self.app)
+        item.refresh_from_db()
+        self.assertEqual((item.status, item.resolved_by), ('resolved', 'student'))
 
 
 class TestPathwayConfirmQuery(_Base):

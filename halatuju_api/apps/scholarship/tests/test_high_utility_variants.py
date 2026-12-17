@@ -127,7 +127,7 @@ class TestSamePriorityAndSlot(TestCase):
         self.assertEqual(c2q.GOVERNED_BY[NOINCOME], c2q.GOVERNED_BY[PLAIN])
         order = c2q._CLARIFY_ORDER
         self.assertEqual(order[-3:], [PLAIN, NOINCOME, STR])     # the lowest-priority block
-        self.assertEqual(len(order), 22)                          # 21 before TD-306, +1
+        self.assertEqual(len(order), 21)                          # 21 before TD-306, +1; -1 TD-1458
         self.assertEqual(c2q.MAX_CLARIFY, 3)                      # the cap did not move
 
 

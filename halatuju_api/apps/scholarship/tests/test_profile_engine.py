@@ -129,6 +129,8 @@ class TestProfilePrompt(TestCase):
         self.assertIn('Do NOT advocate', prompt)
 
     def test_prompt_includes_answered_queries(self):
+        # An OLD answered item: utility_holder_unknown is no longer raised (TD-1458), but an answer
+        # a student already gave still feeds the profile.
         from apps.scholarship.models import ResolutionItem
         ResolutionItem.objects.create(
             application=self.app, source='check2', code='utility_holder_unknown',

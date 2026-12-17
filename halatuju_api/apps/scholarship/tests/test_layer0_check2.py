@@ -75,12 +75,12 @@ class TestGovernedAsks(_Check2Case):
         self._set('water_bill', 'off')
         self._set('electricity_bill', 'off')
         fresh = ScholarshipApplication.objects.get(pk=self.app.pk)
-        self.assertFalse(c2._asked(fresh, 'utility_holder_unknown'))
+        self.assertFalse(c2._asked(fresh, 'utility_address_mismatch'))
         self.assertFalse(c2._asked(fresh, 'water_bill_recheck'))
         # One bill back on → the shared utility clarifies are asked again (either bill governs).
         self._set('electricity_bill', 'optional')
         fresh = ScholarshipApplication.objects.get(pk=self.app.pk)
-        self.assertTrue(c2._asked(fresh, 'utility_holder_unknown'))
+        self.assertTrue(c2._asked(fresh, 'utility_address_mismatch'))
         self.assertFalse(c2._asked(fresh, 'water_bill_recheck'))   # its own bill is still off
 
     def test_an_open_ask_whose_item_is_off_auto_resolves(self):
@@ -101,7 +101,7 @@ class TestGovernedAsks(_Check2Case):
         self._set('water_bill', 'off')
         self._set('electricity_bill', 'off')
         fresh = ScholarshipApplication.objects.get(pk=self.app.pk)
-        self.assertTrue(c2._asked(fresh, 'utility_holder_unknown'))
+        self.assertTrue(c2._asked(fresh, 'utility_address_mismatch'))
 
     def test_every_check2_code_is_classified(self):
         # The FENCED_OR_EXEMPT shape: an ask added without a governor (or an explicit None) fails

@@ -86,7 +86,7 @@ class TestEveryDocumentAskDeclines(TestCase):
             self.assertEqual(bank.status, 'open')
 
     def test_a_question_is_not_a_document_and_refuses(self):
-        item = _ask(self.app, 'check2', 'utility_holder_unknown', kind='clarify', fact='income')
+        item = _ask(self.app, 'check2', 'utility_address_mismatch', kind='clarify', fact='income')
         resp = self._post(item, reason='not_have')
         self.assertEqual((resp.status_code, resp.json()['error']), (400, 'reason_not_allowed'))
 
