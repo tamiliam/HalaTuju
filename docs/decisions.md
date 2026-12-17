@@ -1,5 +1,14 @@
 # Architectural Decisions — HalaTuju
 
+## 2026-12-17 - A utility bill in another person's name is information only (owner ruling "a", request #1219, TD-1458)
+
+- **Owner, 17 Dec 2026, reply "a".** A water or electricity bill whose holder is not a declared family member is fine. The holder's name is information only.
+- **The chip.** The bill's Name chip is grey ("In another person's name"), never red, and never makes the document a Problem. There is no student action. A wrong document type still caps it red, as for every bill chip.
+- **No Check 2 question.** `utility_holder_unknown` is no longer raised as a Check 2 clarify item. An old open item closes as system at the next sync; an item the student has already answered stays.
+- **No interview question.** The flag is a QUIET anomaly (`interview_completeness.QUIET_ANOMALIES`, web copy in `lib/interviewCompleteness.ts`). It is never put on the interview agenda, so nothing is owed an answer before Submit, and it is never sent to the AI that writes interview questions (`gap_engine._flags_summary`), so neither the flag nor the third person's name reaches the AI.
+- **The officer may keep a quiet note.** The flag stays in the served anomalies list, so the officer still sees the grey chip and can note it.
+- **Unchanged.** `utility_address_mismatch`, the arrears signal and every bill Date rule.
+
 ## 2026-12-15 - Gopal 2.0: what Gopal may see, and unknown documents (owner 1A, 2A)
 
 - **Owner, 15 Dec 2026, reply "1A yes. 2. A."** Source: Owner, in a planning session.

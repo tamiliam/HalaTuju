@@ -159,6 +159,28 @@ class TestGapEngine(TestCase):
         self.assertNotIn('jkm', prompt.lower())
         self.assertIn('Receives STR: yes', prompt)
 
+    @patch('apps.scholarship.anomaly_engine.detect_anomalies')
+    def test_quiet_anomaly_never_reaches_the_prompt(self, mock_detect):
+        """TD-1458 (owner, 17 Dec 2026, #1219): a bill in another person's name is information
+        only. The flag and the bill holder's name never reach the AI prompt, so it cannot write a
+        "whose bill is this?" interview question. A normal flag still does."""
+        mock_detect.return_value = [
+            {'code': 'utility_holder_unknown', 'params': {'name': 'MADE UP HOLDER'}},
+            {'code': 'household_size_one', 'params': {}},
+        ]
+        summary = gap_engine._flags_summary(self.app)
+        self.assertNotIn('utility_holder_unknown', summary)
+        self.assertNotIn('MADE UP HOLDER', summary)
+        self.assertIn('household_size_one', summary)
+        prompt = gap_engine._build_gap_prompt(self.app)
+        self.assertNotIn('utility_holder_unknown', prompt)
+        self.assertNotIn('MADE UP HOLDER', prompt)
+
+    @patch('apps.scholarship.anomaly_engine.detect_anomalies')
+    def test_only_quiet_anomalies_reads_none(self, mock_detect):
+        mock_detect.return_value = [{'code': 'utility_holder_unknown', 'params': {'name': 'MADE UP HOLDER'}}]
+        self.assertEqual(gap_engine._flags_summary(self.app), '(none)')
+
 
 @override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
 class TestSuggestGapsEndpoint(TestCase):

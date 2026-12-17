@@ -17,6 +17,7 @@ from django.utils import timezone
 
 from apps.courses import public as courses_public
 
+from .interview_completeness import QUIET_ANOMALIES
 from .profile_engine import (
     DEFAULT_LANGUAGE, _funding, _pathway, _quiz_interests, _quiz_work_style, _resolve_language,
     _siblings_studying_display, _yesno,
@@ -161,7 +162,12 @@ def _verdict_summary(application):
 
 
 def _flags_summary(application):
-    """Render the deterministic pre-interview flags (anomaly codes + key params)."""
+    """Render the deterministic pre-interview flags (anomaly codes + key params).
+
+    A QUIET anomaly (`interview_completeness.QUIET_ANOMALIES`; a bill in another person's name,
+    owner ruling 17 Dec 2026, request #1219, TD-1458) is information only: it never reaches this
+    prompt, so the AI cannot turn it into an interview question, and the third person's name is
+    never sent to the AI."""
     try:
         from .anomaly_engine import detect_anomalies
         flags = detect_anomalies(application)
@@ -169,7 +175,7 @@ def _flags_summary(application):
         return '(unavailable)'
     lines = []
     for a in (flags or []):
-        if not isinstance(a, dict):
+        if not isinstance(a, dict) or a.get('code') in QUIET_ANOMALIES:
             continue
         params = a.get('params') or {}
         hint = ', '.join(f'{k}={v}' for k, v in params.items()) if isinstance(params, dict) else ''
