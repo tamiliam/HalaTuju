@@ -14,7 +14,7 @@ from rest_framework.response import Response
 from .. import staff_activity
 from ..anomaly_engine import detect_anomalies
 from ..document_snapshot import snapshot_unless_open
-from ..interview_completeness import missing_agenda_items
+from ..interview_completeness import QUIET_ANOMALIES, missing_agenda_items
 from ..models import InterviewSession
 from ..serializers_admin import InterviewSessionSerializer
 from ..services import submit_interview
@@ -36,8 +36,9 @@ _RATIONALE_MAX = 140
 def _interview_agenda(application):
     """The anomaly codes that form the interview agenda (same flags the admin
     'Pre-interview flags' card shows). Flat list — kept stable for the AdminInterviewView
-    scaffold + its FE. V3 (#9) adds the richer folded agenda in ``interview_agenda_full``."""
-    return [a['code'] for a in detect_anomalies(application)]
+    scaffold + its FE. V3 (#9) adds the richer folded agenda in ``interview_agenda_full``.
+    A QUIET anomaly (information only, TD-1458) is not a question, so it is left out."""
+    return [a['code'] for a in detect_anomalies(application) if a['code'] not in QUIET_ANOMALIES]
 
 
 # V3 (#9): the verdict items that explicitly say "confirm at interview" — folded onto the agenda
@@ -68,8 +69,10 @@ def interview_agenda_full(application):
     evaporates" is served by Check-2 remaining open — not by duplicating it onto the agenda."""
     from ..submission_review import completeness_gaps as _submission_gaps
     from ..verdict_engine import build_verdict
+    # A QUIET anomaly is information only (owner, request #1219, TD-1458): it stays in the served
+    # anomalies list (the drawer's grey chip) but is never an interview question.
     agenda = [{'code': a['code'], 'kind': 'anomaly', 'params': a.get('params', {})}
-              for a in detect_anomalies(application)]
+              for a in detect_anomalies(application) if a['code'] not in QUIET_ANOMALIES]
     seen = {(e['kind'], e['code']) for e in agenda}
 
     def _add(kind, code, params):

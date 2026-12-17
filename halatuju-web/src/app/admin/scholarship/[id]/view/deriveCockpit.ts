@@ -9,7 +9,7 @@ import { fieldVerifications, type VerifiableField } from '@/lib/fieldVerificatio
 import {
   isStuckAfterVerdict, decisionMissing, isApproveReady, isQueryingLocked, queryingLockReason,
 } from '@/lib/officerCockpit'
-import { interviewGateApplies, missingAgendaItems } from '@/lib/interviewCompleteness'
+import { interviewGateApplies, missingAgendaItems, QUIET_ANOMALIES } from '@/lib/interviewCompleteness'
 import { formatDate } from '@/lib/formatDate'
 import { anomalyParams } from '@/lib/docSeen'
 import type { AdminScholarshipDetail, AdminAgendaEntry } from '@/lib/admin-api'
@@ -98,6 +98,8 @@ export function deriveCockpit(
   }
   const agendaItems = [
     ...app.anomalies
+      // A QUIET anomaly (TD-1458) is information only: its note is the drawer's grey chip, not a question.
+      .filter((a) => !QUIET_ANOMALIES.has(a.code))
       .filter((a) => { const o = ANOMALY_CHECK2_OWNER[a.code]; return !(o && check2Owned.has(o)) })
       .map((a) => ({
         code: a.code, ai: false,

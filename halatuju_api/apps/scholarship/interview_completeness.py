@@ -17,8 +17,8 @@ taking the question OFF the agenda — also a choice, never silence — so it is
 
 ⚠ **"THE AGENDA" IS THE LIST THE COCKPIT DRAWS, KEY FOR KEY** (`view.tsx` `agendaItems`): the
 pre-interview anomalies the payload serves (less the two identity mismatches the serializer
-dedupes, less any anomaly whose question Check 2 is already asking — the cockpit's
-`ANOMALY_CHECK2_OWNER`), then every non-anomaly entry of `interview_agenda_full` keyed
+dedupes, less the QUIET anomalies that are information only, less any anomaly whose question
+Check 2 is already asking — the cockpit's `ANOMALY_CHECK2_OWNER`), then every non-anomaly entry of `interview_agenda_full` keyed
 `kind:code`, then the AI gaps stored on the application. A narrower list would let an item the
 reviewer can see go unanswered; a wider one would refuse a submit over an item she cannot see.
 `CHECK2_OWNED_ANOMALIES` below is the server's copy of the cockpit's map and
@@ -51,11 +51,18 @@ _ANSWER_VERDICTS = frozenset({'resolved', 'still_unclear', 'new_concern'})
 #: The cockpit's copy is `ANOMALY_CHECK2_OWNER` in
 #: `halatuju-web/src/app/admin/scholarship/[id]/view/shared.tsx`; the test named above compares them.
 CHECK2_OWNED_ANOMALIES = {
-    'utility_holder_unknown': 'utility_holder_unknown',
     'utility_address_mismatch': 'utility_address_mismatch',
     'device_in_funding': 'device_status_unknown',
     'first_in_family_with_siblings_studying': 'sibling_level_unknown',
 }
+
+#: QUIET anomalies: information only, never a question (owner, request #1219, TD-1458, 17 Dec 2026).
+#: They stay in the served anomalies list (the drawer's grey chip "In another person's name" is the
+#: officer's quiet note) but are never put on the interview agenda, so nothing is owed an answer.
+#: `interview_agenda_full` leaves them out, so `agenda_keys` never sees them. The cockpit's copy is
+#: `QUIET_ANOMALIES` in `halatuju-web/src/lib/interviewCompleteness.ts`, compared by
+#: `interviewCompletenessDrift.test.ts`.
+QUIET_ANOMALIES = frozenset({'utility_holder_unknown'})
 
 #: The statuses at which a case with NO recorded decision is in the reviewer's hands.
 #: 'interviewed' is AWAITING QC and is not here on purpose.

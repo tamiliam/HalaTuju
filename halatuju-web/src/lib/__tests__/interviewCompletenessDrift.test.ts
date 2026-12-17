@@ -4,7 +4,7 @@
  * verdict set, blank class and reviewer stage are read out of the api module and compared. The
  * rule's behaviour is `interviewCompleteness.test.ts`.
  */
-import { ANSWER_VERDICTS, BLANK, REVIEWER_STAGE } from '@/lib/interviewCompleteness'
+import { ANSWER_VERDICTS, BLANK, QUIET_ANOMALIES, REVIEWER_STAGE } from '@/lib/interviewCompleteness'
 import { readApi } from '@/test/apiSource'
 
 const MODULE = 'apps/scholarship/interview_completeness.py'
@@ -23,6 +23,20 @@ describe('DRIFT: the api reads blanks and the reviewer stage the same way', () =
     const api = (m[1].match(/'([a-z_]+)'/g) ?? []).map((x) => x.slice(1, -1))
     expect(api.length).toBeGreaterThanOrEqual(3)
     expect([...api].sort()).toEqual([...REVIEWER_STAGE].sort())
+  })
+})
+
+describe('DRIFT: the api keeps the same QUIET anomalies off the agenda (TD-1458)', () => {
+  const src = readApi(MODULE)
+  it('the two quiet sets are identical', () => {
+    const m = src.match(/QUIET_ANOMALIES\s*=\s*frozenset\(\{([^}]*)\}\)/)
+    if (!m) {
+      throw new Error(`drift test: no QUIET_ANOMALIES = frozenset({...}) in ${MODULE}. The set `
+        + 'has moved — follow it, never delete the assertion.')
+    }
+    const api = (m[1].match(/'([a-z_0-9]+)'/g) ?? []).map((s) => s.slice(1, -1))
+    expect(api.length).toBeGreaterThanOrEqual(1)
+    expect([...api].sort()).toEqual([...QUIET_ANOMALIES].sort())
   })
 })
 

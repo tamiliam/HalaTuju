@@ -17,7 +17,8 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
 from apps.scholarship.interview_completeness import (
-    CHECK2_OWNED_ANOMALIES, agenda_keys, decision_gate_applies, is_answered, missing_agenda_items,
+    CHECK2_OWNED_ANOMALIES, QUIET_ANOMALIES, agenda_keys, decision_gate_applies, decision_refusal,
+    is_answered, missing_agenda_items,
 )
 from apps.scholarship.models import InterviewSession, ResolutionItem, SponsorProfile
 from apps.scholarship.tests.factories import (
@@ -48,8 +49,9 @@ class TestTheServerCopyOfTheCheck2MapMatchesTheCockpit(SimpleTestCase):
         self.assertIsNotNone(block, 'ANOMALY_CHECK2_OWNER is no longer an object literal in '
                              'shared.tsx — re-read it and update this parser')
         web = dict(re.findall(r"(\w+):\s*'(\w+)'", block.group(1)))
-        self.assertGreaterEqual(len(web), 4, 'the parser found fewer entries than the 4 it found '
-                                'on 2026-10-01 — it is reading less, not the map shrinking')
+        # 4 on 2026-10-01; 3 since TD-1458 (17 Dec 2026) made utility_holder_unknown a quiet note.
+        self.assertGreaterEqual(len(web), 3, 'the parser found fewer entries than the 3 the map '
+                                'holds since 2026-12-17 — it is reading less, not the map shrinking')
         self.assertEqual(web, CHECK2_OWNED_ANOMALIES)
 
 
@@ -103,7 +105,7 @@ class TestTheAgendaIsTheCockpitsAgenda(TestCase):
         with patch(_ANOMALIES, return_value=flags):
             keys = agenda_keys(app)
         self.assertIn('household_size_one', keys)
-        self.assertIn('utility_holder_unknown', keys)      # no Check-2 query open (none is raised since TD-1458)
+        self.assertNotIn('utility_holder_unknown', keys)   # quiet: information only (TD-1458)
         self.assertNotIn('device_in_funding', keys)        # Check 2 is already asking it
         self.assertNotIn('vision_nric_mismatch', keys)     # the serializer dedupes it
         self.assertIn('gap_one', keys)                     # the stored AI gap
@@ -113,6 +115,59 @@ class TestTheAgendaIsTheCockpitsAgenda(TestCase):
         app = make_application('interviewing', cohort=self.cohort)
         findings = {k: {'verdict': 'deleted', 'rationale': ''} for k in agenda_keys(app)}
         self.assertEqual(missing_agenda_items(app, findings), [])
+
+
+@override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)
+class TestAQuietAnomalyIsANoteNotAQuestion(TestCase):
+    """Owner, request #1219 (TD-1458, 17 Dec 2026): a bill in another person's name is information
+    only. The officer still sees it (it stays in the served anomalies list, drawn as the drawer's
+    grey chip), but it is never on the interview agenda and never holds an interview open."""
+
+    _QUIET = [{'code': 'utility_holder_unknown', 'params': {'name': 'X'}}]
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.cohort = make_cohort()
+
+    def test_the_quiet_set_holds_the_bill_note_and_is_not_bridged_to_check2(self):
+        self.assertEqual(QUIET_ANOMALIES, frozenset({'utility_holder_unknown'}))
+        self.assertEqual(QUIET_ANOMALIES & set(CHECK2_OWNED_ANOMALIES), set())
+
+    def test_it_stays_in_the_anomalies_list_the_cockpit_is_served(self):
+        from apps.scholarship.serializers_admin import AdminApplicationDetailSerializer
+        app = make_application('interviewing', cohort=self.cohort)
+        with patch('apps.scholarship.anomaly_engine.detect_anomalies', return_value=self._QUIET):
+            served = AdminApplicationDetailSerializer().get_anomalies(app)
+        self.assertEqual([a['code'] for a in served], ['utility_holder_unknown'])
+
+    def test_it_is_on_no_agenda(self):
+        from apps.scholarship.views_admin.interviews import _interview_agenda, interview_agenda_full
+        app = make_application('interviewing', cohort=self.cohort)
+        with patch(_ANOMALIES, return_value=self._QUIET):
+            full = [e['code'] for e in interview_agenda_full(app)]
+            flat = _interview_agenda(app)
+            keys = agenda_keys(app)
+        self.assertNotIn('utility_holder_unknown', full)
+        self.assertEqual(flat, [])
+        self.assertNotIn('utility_holder_unknown', keys)
+        self.assertEqual(keys, [_MOTIVATION])
+
+    def test_an_old_answered_student_item_does_not_bring_it_back(self):
+        app = make_application('interviewing', cohort=self.cohort)
+        ResolutionItem.objects.create(application=app, code='utility_holder_unknown', source='check2',
+                                      kind='clarify', status='resolved', resolved_by='student')
+        with patch(_ANOMALIES, return_value=self._QUIET):
+            self.assertNotIn('utility_holder_unknown', agenda_keys(app))
+
+    def test_a_case_with_only_this_note_is_not_held_open(self):
+        app = make_application('interviewing', cohort=self.cohort)
+        answered = {_MOTIVATION: {'verdict': 'resolved', 'rationale': ''}}
+        with patch(_ANOMALIES, return_value=self._QUIET):
+            self.assertEqual(missing_agenda_items(app, answered), [])
+        InterviewSession.objects.create(application=app, status='submitted',
+                                        submitted_at=timezone.now(), findings=answered)
+        with patch(_ANOMALIES, return_value=self._QUIET):
+            self.assertIsNone(decision_refusal(app))
 
 
 @override_settings(ROOT_URLCONF='halatuju.urls', SUPABASE_JWT_SECRET=TEST_JWT_SECRET)

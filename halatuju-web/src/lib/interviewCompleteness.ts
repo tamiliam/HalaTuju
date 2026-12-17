@@ -12,6 +12,12 @@
 
 export interface AgendaFinding { verdict?: string; rationale?: string }
 
+/** QUIET anomalies: information only, never an interview question (owner, request #1219, TD-1458,
+ *  17 Dec 2026). They stay in the served anomalies list (the drawer's grey chip "In another
+ *  person's name" is the officer's quiet note) but the cockpit leaves them off the agenda. The api's
+ *  `QUIET_ANOMALIES` — the drift test compares the two. */
+export const QUIET_ANOMALIES: ReadonlySet<string> = new Set(['utility_holder_unknown'])
+
 /** A verdict that is an answer on its own ('' is "not classified yet"; 'deleted' leaves the agenda). */
 export const ANSWER_VERDICTS: ReadonlySet<string> = new Set(['resolved', 'still_unclear', 'new_concern'])
 

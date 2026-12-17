@@ -122,8 +122,9 @@ export function missingHigherKind(app: Pick<AdminScholarshipDetail, 'verdict'>):
 // #9 sync: an interview anomaly is SUPPRESSED from the agenda when the same concern is
 // already a Check-2 query the student is being asked (Check-2 fires first; no repeat).
 // Maps anomaly code → the owning Check-2 clarify code.
+// utility_holder_unknown left this map (TD-1458): it is a QUIET anomaly now, never on the agenda
+// (`QUIET_ANOMALIES` in `@/lib/interviewCompleteness`).
 export const ANOMALY_CHECK2_OWNER: Record<string, string> = {
-  utility_holder_unknown: 'utility_holder_unknown',
   utility_address_mismatch: 'utility_address_mismatch',
   device_in_funding: 'device_status_unknown',
   first_in_family_with_siblings_studying: 'sibling_level_unknown',

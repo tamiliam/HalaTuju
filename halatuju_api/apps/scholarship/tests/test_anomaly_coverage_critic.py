@@ -7,7 +7,8 @@ the engine builds, read from its source) and fails on any flag without a route. 
 
 * **an officer reason line** - the cockpit draws every served anomaly on the interview agenda as
   ``admin.scholarship.anomaly.<code>.question`` (beside its ``.fact``), so the code needs both keys
-  in en / ms / ta. Without them the officer reads a raw key, not a reason; or
+  in en / ms / ta. Without them the officer reads a raw key, not a reason. A QUIET flag
+  (``QUIET_ANOMALIES``, TD-1458) is kept off the agenda but keeps its keys; or
 * **a decision path** - the serializer dedupes the flag (``_DEDUPED_ANOMALIES``) because a decision
   owns it: the identity verdict and the consent gate's ``ic_identity_blockers`` (``DECISION_PATHS``).
 
@@ -23,7 +24,7 @@ from pathlib import Path
 from django.test import SimpleTestCase
 
 from apps.scholarship import anomaly_engine, check2_queries
-from apps.scholarship.interview_completeness import CHECK2_OWNED_ANOMALIES
+from apps.scholarship.interview_completeness import CHECK2_OWNED_ANOMALIES, QUIET_ANOMALIES
 from apps.scholarship.serializers_admin import AdminApplicationDetailSerializer
 from apps.scholarship.services import blockers
 
@@ -118,10 +119,14 @@ class TestEveryFlagIsRouted(SimpleTestCase):
         codes, _ = produced_codes()
         self.assertEqual(sorted(set(CHECK2_OWNED_ANOMALIES) - codes), [],
                          'a Check-2 bridge entry for a flag the engine never produces')
-        # A RETIRED query keeps its bridge entry on purpose: an item a student already answered still
-        # owns the flag (lead ruling, TD-1458: utility_holder_unknown is no longer asked, 17 Dec 2026).
-        retired = {'utility_holder_unknown'}
-        self.assertEqual(sorted(set(CHECK2_OWNED_ANOMALIES.values()) - set(check2_queries.CLARIFY_SPECS)
-                                - retired), [],
+        self.assertEqual(sorted(set(CHECK2_OWNED_ANOMALIES.values()) - set(check2_queries.CLARIFY_SPECS)), [],
                          'a Check-2 bridge entry pointing at a query Check 2 never asks')
-        self.assertEqual(retired & set(check2_queries.CLARIFY_SPECS), set(), 'a retired query is asked again')
+
+    def test_a_quiet_flag_is_real_unbridged_and_never_asked(self):
+        """TD-1458 (owner, request #1219, 17 Dec 2026): a quiet flag is information only. It is still
+        served (its officer line is the drawer's grey chip), but it is no Check-2 question and has
+        no bridge entry, so it can never be lifted onto the agenda by an old answered item."""
+        codes, _ = produced_codes()
+        self.assertEqual(sorted(QUIET_ANOMALIES - codes), [], 'a quiet entry for a flag the engine never produces')
+        self.assertEqual(QUIET_ANOMALIES & set(CHECK2_OWNED_ANOMALIES), set(), 'a quiet flag is bridged to Check 2')
+        self.assertEqual(QUIET_ANOMALIES & set(check2_queries.CLARIFY_SPECS), set(), 'a quiet flag is asked again')
