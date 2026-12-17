@@ -239,10 +239,11 @@ def sync_resolution_items(application):
         if item.status == 'open' and code in CODE_TO_TICKET and code not in wanted \
                 and not held_open(application, item, CODE_TO_TICKET) \
                 and not hold_if_str_unmatched(application, item):    # TD-409, ruling A
-            item.status = 'resolved'
-            item.resolved_by = 'system'
-            item.resolved_at = now
-            item.save(update_fields=['status', 'resolved_by', 'resolved_at'])
+            # Round 3 L1: only while the row is still open. ``item`` was read above; a decline (or any answer) on
+            # another request since keeps its own close (who, when), as ``ic_question_people._write_if_open``.
+            if ResolutionItem.objects.filter(pk=item.pk, status='open').update(
+                    status='resolved', resolved_by='system', resolved_at=now):
+                item.status, item.resolved_by, item.resolved_at = 'resolved', 'system', now
 
     if raised_student_visible and not family_raise_is_silent(application, raised_student_visible):
         # A new student-visible doc-request appeared after the one-time notify → re-announce it

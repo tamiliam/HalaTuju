@@ -259,6 +259,35 @@ class OnlyWhileTheRowIsAsItWasRead(_People):
                 self.assertEqual(self._row(app).status, 'resolved')
 
 
+class TheSyncCloseHoldsOnlyWhileOpen(_People):
+    """Round 3 L1: the sync's general close writes only while the row is still open. A decline made between the
+    sync's read and its close keeps who closed it and when (with the parent-IC follow, or without it)."""
+
+    def test_a_decline_in_between_is_kept(self):
+        from unittest import mock
+
+        from apps.scholarship import resolution
+        real = resolution.follow_ic_people
+        for follows in (True, False):
+            with self.subTest(follows=follows):
+                app, docs = self._parents(mother='bad', father='good')
+                self._read(docs['mother'], TEXT['mother'])                # her card is good: the gap clears
+                declined = {}
+
+                def decline_first(*args, follows=follows, app=app, declined=declined):
+                    self.assertIsNone(optional_asks.decline(self._row(app), 'cannot_get_now'))
+                    row = self._row(app)
+                    declined['state'] = (row.status, row.resolved_by, row.resolved_at, row.params)
+                    return real(*args) if follows else set()
+
+                with mock.patch.object(resolution, 'follow_ic_people', side_effect=decline_first):
+                    sync_resolution_items(ScholarshipApplication.objects.get(pk=app.pk))
+                after = self._row(app)
+                self.assertEqual(declined['state'][:2], ('resolved', 'student'))
+                self.assertEqual((after.status, after.resolved_by, after.resolved_at, after.params),
+                                 declined['state'])
+
+
 class TheCardOnlyLine(_People):
     def test_it_never_adds_a_person(self):
         wanted = {UNREADABLE: {'fact': 'income', 'params': {'members': ['mother', 'father']}, CARD_ONLY: True}}
@@ -298,7 +327,7 @@ class TwoPeopleAndAGoogleFailure(_People):
         app = self._sync(app)
         self.assertEqual(resolve_doc_items_for_upload(app, his), 'ok')
         app = ScholarshipApplication.objects.get(pk=app.pk)
-        self.assertEqual(self._row(app).params, {'members': ['mother'], ASKED_MEMBERS: ['father', 'mother'], **HELD})
+        self.assertEqual(self._row(app).params, {'members': ['mother'], ASKED_MEMBERS: ['mother'], **HELD})
         app = self._sync(app)                                              # he is not added back
         self.assertEqual(self._item(app), ('open', ['mother']))
         self.assertIsNotNone(app.query_raised_notified_at)
@@ -315,6 +344,73 @@ class TwoPeopleAndAGoogleFailure(_People):
         app = self._sync(app)
         self.assertEqual(self._row(app).params, {'members': ['mother'], **HELD})
         self.assertIsNotNone(app.query_raised_notified_at)
+
+
+class AGoogleFailureIsNotAnAnswer(_People):
+    """Round 3 M1 (probe P1): a person a Google failure lets go leaves ``asked_members`` too, so once the hourly
+    re-read finds the card bad, the open question adds him or the closed one opens again for him."""
+
+    def _he_leaves_on_a_google_failure(self):
+        app, docs = self._parents(mother='bad', father='bad')
+        self.assertEqual(self._item(app), ('open', ['father', 'mother']))
+        his = self._google_card(app, docs['father'], 'father')
+        app = self._sync(app)
+        self.assertEqual(resolve_doc_items_for_upload(app, his), 'ok')
+        app = self._sync(app)                                              # not added while the failure stands
+        item = self._row(app)
+        self.assertEqual((item.status, item.params['members'], item.params[ASKED_MEMBERS]),
+                         ('open', ['mother'], ['mother']))
+        self._emailed(app)
+        return app, docs, his
+
+    def test_a_bad_reread_adds_him_to_the_open_question(self):
+        app, docs, his = self._he_leaves_on_a_google_failure()
+        self._spoil(his)                                                   # the hourly re-read finds it bad
+        app = self._sync(app)
+        self.assertEqual(self._item(app), ('open', ['mother', 'father']))
+        self.assertIsNone(app.query_raised_notified_at)                   # she is told again
+        hers = self._replace(app, docs['mother'], 'mother', 'good')
+        app = self._sync(app)
+        resolve_doc_items_for_upload(app, hers)
+        self.assertEqual(self._item(app), ('open', ['father']))           # her good card does not close his
+
+    def test_a_bad_reread_opens_the_closed_question_for_him(self):
+        app, docs, his = self._he_leaves_on_a_google_failure()
+        hers = self._replace(app, docs['mother'], 'mother', 'good')
+        app = self._sync(app)
+        resolve_doc_items_for_upload(app, hers)
+        self.assertEqual(self._item(app), ('resolved', ['mother']))
+        self._spoil(his)
+        app = self._sync(app)
+        item = self._row(app)
+        self.assertEqual((item.status, item.resolved_by, item.params['members'], item.params[ASKED_MEMBERS]),
+                         ('open', '', ['father'], ['mother', 'father']))
+        self.assertIsNone(app.query_raised_notified_at)
+
+    def test_alone_a_google_close_opens_again_on_a_bad_reread(self):
+        app, docs = self._parents(mother='good', father='bad')
+        self.assertEqual(self._item(app), ('open', ['father']))
+        his = self._google_card(app, docs['father'], 'father')
+        app = self._sync(app)
+        resolve_doc_items_for_upload(app, his)
+        app = self._sync(app)
+        item = self._row(app)
+        self.assertEqual((item.status, item.params['members'], item.params[ASKED_MEMBERS]),
+                         ('resolved', ['father'], []))
+        self._spoil(his)
+        app = self._sync(app)
+        self.assertEqual(self._item(app), ('open', ['father']))
+
+    def test_the_sync_letting_him_go_does_not_count_him_as_answered(self):
+        """The check no longer flags him (say his card waits for our second read): he leaves without answering."""
+        for wanted, status in (({UNREADABLE: {'fact': 'income', 'params': {'members': ['mother']}}}, 'open'),
+                               ({}, 'resolved')):
+            with self.subTest(status):
+                app, docs = self._parents(mother='bad', father='bad')
+                self._google_card(app, docs['father'], 'father')
+                follow_ic_people(app, {UNREADABLE: self._row(app)}, wanted, True)
+                item = self._row(app)
+                self.assertEqual((item.status, item.params[ASKED_MEMBERS]), (status, ['mother']))
 
 
 class TheDeletionOfAnAnsweredCard(_People):

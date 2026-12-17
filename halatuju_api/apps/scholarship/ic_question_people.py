@@ -21,9 +21,11 @@ in between is never overwritten.
 An upload, or a late read, closes the question or replaces her decline only when the file is the IC on file for
 every person it names (``another_card_named``), so one parent's good card never answers for the other. A file that
 the upload matcher accepts for some of them only lets those people go (``answers_everyone``): a Google failure on
-the father's card leaves only the mother asked. A deletion (``forget_answers``) is her own act on the card, so the
-open question may ask again anyone the check flags. A question that names nobody (none is raised so) is left as it
-was.
+the father's card leaves only the mother asked. A person a Google failure lets go (from the upload matcher, or
+from the sync when the check no longer flags her) also leaves ``asked_members``: she is not counted as answered,
+so once a later read finds her card bad an open question adds her, or a closed one opens again for her. A deletion
+(``forget_answers``) is her own act on the card, so the open question may ask again anyone the check flags. A
+question that names nobody (none is raised so) is left as it was.
 """
 from django.utils import timezone
 
@@ -49,7 +51,10 @@ def _named_now(item):
 
 
 def _asked_ever(item):
-    return _ic_people((item.params or {}).get(ASKED_MEMBERS)) or _named_now(item)
+    params = item.params or {}
+    if ASKED_MEMBERS in params:          # may be empty: a Google failure took her out (``_fresh_params``)
+        return _ic_people(params[ASKED_MEMBERS])
+    return _named_now(item)
 
 
 def _card_on_file(application, member):
@@ -61,6 +66,13 @@ def another_card_named(application, item, doc) -> bool:
     """The question names a person whose IC on file is not this file (an untagged card is the STR earner's own)."""
     cards = [_card_on_file(application, m) for m in (item.params or {}).get('members') or ()]
     return any(card is None or card.pk != doc.pk for card in cards)
+
+
+def _service_failed(application, member) -> bool:
+    """Our read service failed on this person's IC on file (a Google failure): she has not answered."""
+    from .card_chips import ic_service_down
+    card = _card_on_file(application, member)
+    return card is not None and ic_service_down(card)
 
 
 def _ours_to_read(application, member) -> bool:
@@ -77,12 +89,15 @@ def _new_people(application, item, flagged):
     return [m for m in flagged if m not in asked and not _ours_to_read(application, m)]
 
 
-def _fresh_params(item, people, new):
+def _fresh_params(item, people, new, unanswered=()):
     """``params`` naming ``people``. With a person never named before (``new``) she is asked for real: the tries and
-    the hold of the people before her are dropped (lead ruling, 17 Dec 2026)."""
+    the hold of the people before her are dropped (lead ruling, 17 Dec 2026). The ``unanswered`` (people whose card
+    our read service failed on) leave ``asked_members`` too: they are not counted as answered, so a later read that
+    finds the card bad asks them again (round 3 M1)."""
     from .genuineness.offer_issuers import released_from_officer
     asked = _asked_ever(item)
-    params = {**(item.params or {}), 'members': people, ASKED_MEMBERS: asked + [m for m in people if m not in asked]}
+    asked = [m for m in asked + [m for m in people if m not in asked] if m not in unanswered]
+    params = {**(item.params or {}), 'members': people, ASKED_MEMBERS: asked}
     if new:
         params = {k: v for k, v in released_from_officer(params).items() if k not in _TRY_MARKS}
     return params
@@ -105,14 +120,16 @@ def _follow_open(application, item, flagged, may_add) -> bool:
     if not named:
         return False
     people = [m for m in named if m in flagged or busy_ic(application, m)]
-    new = _new_people(application, item, flagged) if may_add else []
+    new = [m for m in _new_people(application, item, flagged) if m not in people] if may_add else []
     people += new
     if people == named:
         return False
+    gone = [m for m in named if m not in people and _service_failed(application, m)]
     if not people:
-        _write_if_open(item, status='resolved', resolved_by='system', resolved_at=timezone.now())
+        fields = {'params': _fresh_params(item, named, [], gone)} if gone else {}
+        _write_if_open(item, status='resolved', resolved_by='system', resolved_at=timezone.now(), **fields)
         return False
-    return _write_if_open(item, params=_fresh_params(item, people, new)) and bool(new)
+    return _write_if_open(item, params=_fresh_params(item, people, new, gone)) and bool(new)
 
 
 def _reopen(application, item, flagged) -> bool:
@@ -120,7 +137,7 @@ def _reopen(application, item, flagged) -> bool:
     from .optional_asks import declined_q, is_declined
     if item.status != 'resolved' or item.resolved_by not in _REOPENED_FROM or is_declined(item):
         return False
-    if not _asked_ever(item):
+    if not (_asked_ever(item) or _named_now(item)):
         return False
     new = _new_people(application, item, flagged)
     if not new:
@@ -158,16 +175,20 @@ def follow_ic_people(application, existing, wanted, may_ask) -> set:
 
 
 def answers_everyone(application, item, doc) -> bool:
-    """The upload matcher accepted ``doc`` for an open parent-IC question: the people whose IC on file it is have
-    answered their part and leave the question. True when that is everyone it names (or it names nobody), so the
-    caller closes it as before; otherwise False, and the others are still asked."""
+    """The upload matcher accepted ``doc`` for an open parent-IC question: the people whose IC on file it is leave
+    the question. True when that is everyone it names (or it names nobody), so the caller closes it as before;
+    otherwise False, and the others are still asked. They have answered their part, unless ``doc`` is a card our
+    read service failed on (a Google failure): then they leave ``asked_members`` too, not counted as answered, and a
+    later read that finds the card bad asks them again (round 3 M1)."""
+    from .card_chips import ic_service_down
     named = _named_now(item)
     left = [m for m in named if (getattr(_card_on_file(application, m), 'pk', None)) != doc.pk]
-    if not left:
-        return True
-    if len(left) < len(named):
-        _write_if_open(item, params=_fresh_params(item, left, []))
-    return False
+    if named and len(left) == len(named):
+        return False                                      # the card of none of them
+    gone = [m for m in named if m not in left] if ic_service_down(doc) else []
+    if left or gone:
+        _write_if_open(item, params=_fresh_params(item, left or named, [], gone))
+    return not left
 
 
 def forget_answers(application, doc_type) -> None:
