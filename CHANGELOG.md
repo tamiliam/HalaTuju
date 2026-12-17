@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Batch 79 (2026-12-17, branch td/batch-79, not live; api)
+
+- fix: TD-1441 a broken answer from the sign-in key endpoint (a 200 that is not JSON, a connection reset mid-read, a body that is not an object, an empty key set, no usable signing key, or an unknown key id whose refetch fails) now answers the retryable 503 `auth_unavailable` instead of a 500 or a 401; the token is still never accepted, and a malformed token, a bad signature or an unknown key id against a good key set stay 401. The 503 answers carry `Retry-After: 5`. Tests in `apps/courses/tests/test_auth.py`.
+
 ### Batch 76 (2026-12-17, branch td/batch-76, not live; api)
 
 - fix: TD-1291 when the API cannot fetch the sign-in keys (JWKS fetch fails or times out), a door that needs a login answers 503 (code `auth_unavailable`, retryable) instead of 401, so the web keeps the page and asks again; the token is still never accepted, and a really bad token (unknown key id, bad signature, expired, none) stays 401. Key fetch gives up after 10 s (was 30 s). Tests in `apps/courses/tests/test_auth.py` (7 fail without the fix).

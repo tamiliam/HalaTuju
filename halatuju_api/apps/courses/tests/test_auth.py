@@ -330,6 +330,7 @@ class TestJwksFetchFailureMiddleware(TestCase):
         request.auth_unavailable = True
         response = require_auth(lambda r: None)(request)
         self.assertEqual(response.status_code, 503)
+        self.assertEqual(response['Retry-After'], '5')   # TD-1441
         request.auth_unavailable = False
         self.assertEqual(require_auth(lambda r: None)(request).status_code, 401)
 
@@ -340,3 +341,162 @@ class TestJwksFetchFailureMiddleware(TestCase):
             client = supabase_auth._get_jwks_client()
         self.assertEqual(client.timeout, supabase_auth.JWKS_FETCH_TIMEOUT)
         self.assertLess(supabase_auth.JWKS_FETCH_TIMEOUT, 30)
+
+
+# TD-1441: the REAL key client, its HTTPS answer faked at urllib's lowest level (no network).
+_JWKS_URL = 'https://jwks.example.invalid/auth/v1/.well-known/jwks.json'
+_RESET = object()
+
+
+def _ec_key():
+    from cryptography.hazmat.primitives.asymmetric import ec
+    return ec.generate_private_key(ec.SECP256R1())
+
+
+_EC_KEY = _ec_key()
+
+
+def _jwk(kid, use='sig'):
+    from jwt.algorithms import ECAlgorithm
+    jwk = ECAlgorithm.to_jwk(_EC_KEY.public_key(), as_dict=True)
+    jwk.update(kid=kid, use=use, alg='ES256')
+    return jwk
+
+
+def _es256_token(kid='good-kid', key=None):
+    return jwt.encode({'sub': TEST_USER_ID, 'aud': 'authenticated', 'role': 'authenticated'},
+                      key or _EC_KEY, algorithm='ES256', headers={'kid': kid})
+
+
+def _endpoint(*answers):
+    """Patch urllib's HTTPS handler: each key fetch takes the next (status, body) answer."""
+    import email.message
+    import io
+    import json
+    import urllib.response
+    queue, calls = list(answers), []
+
+    class ResetBody(io.RawIOBase):
+        def readable(self):
+            return True
+
+        def readinto(self, _buffer):
+            raise ConnectionResetError(104, 'Connection reset by peer')
+
+    def https_open(_handler, req):
+        code, body = queue.pop(0)
+        calls.append(code)
+        if body is _RESET:
+            fp = ResetBody()
+        else:
+            fp = io.BytesIO(body if isinstance(body, bytes) else json.dumps(body).encode())
+        response = urllib.response.addinfourl(fp, email.message.Message(), req.get_full_url(), code)
+        response.msg = 'OK' if code == 200 else 'Service Unavailable'
+        return response
+    return patch('urllib.request.HTTPSHandler.https_open', https_open), calls
+
+
+def _key_client(**kwargs):
+    from halatuju.middleware.supabase_auth import _SignInKeyClient
+    return _SignInKeyClient(_JWKS_URL, **kwargs)
+
+
+@override_settings(ROOT_URLCONF='halatuju.urls')
+class TestBrokenKeyEndpointIsAnOutage(TestCase):
+    """TD-1441: every broken key-endpoint answer is a retryable 503; a bad token stays 401."""
+
+    def _get(self, token, *answers, **client_kwargs):
+        endpoint, calls = _endpoint(*answers)
+        with endpoint, patch('halatuju.middleware.supabase_auth._get_jwks_client',
+                             return_value=_key_client(**client_kwargs)):
+            response = APIClient().get('/api/v1/profile/', HTTP_AUTHORIZATION=f'Bearer {token}')
+        return response, calls
+
+    def test_http_5xx_answers_503_with_retry_after(self):
+        response, _ = self._get(_es256_token(), (503, b'upstream down'))
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.data['detail'].code, 'auth_unavailable')
+        self.assertEqual(response['Retry-After'], '5')
+
+    def test_non_json_200_answers_503(self):
+        response, _ = self._get(_es256_token(), (200, b'<html>gateway</html>'))
+        self.assertEqual(response.status_code, 503)
+
+    def test_connection_reset_while_reading_answers_503(self):
+        response, _ = self._get(_es256_token(), (200, _RESET))
+        self.assertEqual(response.status_code, 503)
+
+    def test_empty_key_set_answers_503(self):
+        self.assertEqual(self._get(_es256_token(), (200, {'keys': []}))[0].status_code, 503)
+
+    def test_body_not_an_object_answers_503(self):
+        self.assertEqual(self._get(_es256_token(), (200, [1, 2]))[0].status_code, 503)
+
+    def test_no_signing_key_in_set_answers_503(self):
+        response, _ = self._get(_es256_token(), (200, {'keys': [_jwk('good-kid', use='enc')]}))
+        self.assertEqual(response.status_code, 503)
+
+    def test_unknown_kid_whose_refetch_fails_answers_503(self):
+        response, calls = self._get(_es256_token('new-kid'), (200, {'keys': [_jwk('good-kid')]}),
+                                    (503, b''), cooldown_duration=0)
+        self.assertEqual(calls, [200, 503])
+        self.assertEqual(response.status_code, 503)
+
+    def test_unknown_kid_whose_refetch_succeeds_answers_401(self):
+        good_set = {'keys': [_jwk('good-kid')]}
+        response, calls = self._get(_es256_token('new-kid'), (200, good_set), (200, good_set),
+                                    cooldown_duration=0)
+        self.assertEqual(calls, [200, 200])
+        self.assertEqual(response.status_code, 401)
+
+    def test_unknown_kid_in_cooldown_answers_401_without_refetch(self):
+        response, calls = self._get(_es256_token('new-kid'), (200, {'keys': [_jwk('good-kid')]}))
+        self.assertEqual(calls, [200])
+        self.assertEqual(response.status_code, 401)
+
+    def test_bad_signature_answers_401(self):
+        response, _ = self._get(_es256_token(key=_ec_key()), (200, {'keys': [_jwk('good-kid')]}))
+        self.assertEqual(response.status_code, 401)
+
+    def test_malformed_token_answers_401_even_when_the_endpoint_is_down(self):
+        # Good header (with a kid), payload that is not JSON: the token's own decode raises a
+        # ValueError inside PyJWT, before any key fetch. It must stay 401, never 503 or 500.
+        import base64
+        payload = base64.urlsafe_b64encode(b'not json').rstrip(b'=').decode()
+        token = _es256_token().split('.')[0] + f'.{payload}.c2ln'
+        response, calls = self._get(token, (503, b''))
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(calls, [])
+
+    def test_garbage_token_answers_401(self):
+        self.assertEqual(self._get('not.a-token', (503, b''))[0].status_code, 401)
+
+
+class TestRealKeyClientMiddleware(TestCase):
+    """TD-1441: the wrapper never loosens verification, and still accepts a good token."""
+
+    def _run(self, token, *answers):
+        from django.test import RequestFactory
+        from halatuju.middleware.supabase_auth import SupabaseAuthMiddleware
+        seen = {}
+        endpoint, _ = _endpoint(*answers)
+        request = RequestFactory().get('/', HTTP_AUTHORIZATION=f'Bearer {token}')
+        with endpoint, patch('halatuju.middleware.supabase_auth._get_jwks_client',
+                             return_value=_key_client()):
+            SupabaseAuthMiddleware(lambda r: seen.update(
+                u=r.user_id, c=r.auth_claims is not None, f=r.auth_unavailable))(request)
+        return seen
+
+    def test_good_es256_token_is_accepted(self):
+        seen = self._run(_es256_token(), (200, {'keys': [_jwk('good-kid')]}))
+        self.assertEqual(seen, {'u': TEST_USER_ID, 'c': True, 'f': False})
+
+    def test_broken_answer_never_accepts_the_token(self):
+        seen = self._run(_es256_token(), (200, b'not json'))
+        self.assertEqual(seen, {'u': None, 'c': False, 'f': True})
+
+    def test_production_client_is_the_wrapper(self):
+        from halatuju.middleware import supabase_auth
+        with patch.object(supabase_auth, '_jwks_client', None), \
+                self.settings(SUPABASE_URL='https://x.supabase.co'):
+            self.assertIsInstance(supabase_auth._get_jwks_client(), supabase_auth._SignInKeyClient)

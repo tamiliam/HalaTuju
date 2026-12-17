@@ -25,6 +25,9 @@ JWKS_FETCH_TIMEOUT = 10
 
 AUTH_UNAVAILABLE_DETAIL = 'We could not check your sign-in just now. Please try again.'
 
+#: Seconds sent in the Retry-After header of an `auth_unavailable` 503 (TD-1441).
+AUTH_RETRY_AFTER_SECONDS = 5
+
 
 class AuthUnavailable(APIException):
     """503: the sign-in keys could not be fetched, so the token could not be checked (TD-1291).
@@ -36,6 +39,34 @@ class AuthUnavailable(APIException):
     status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     default_detail = AUTH_UNAVAILABLE_DETAIL
     default_code = 'auth_unavailable'
+    # DRF's exception handler turns `wait` into a Retry-After header (TD-1441).
+    wait = AUTH_RETRY_AFTER_SECONDS
+
+
+class _SignInKeyClient(PyJWKClient):
+    """PyJWKClient that reports EVERY broken key-endpoint answer as an outage (TD-1441).
+
+    PyJWT 2.15 only turns URLError, TimeoutError and HTTPException into
+    `PyJWKClientConnectionError`. A 200 that is not JSON (ValueError), a connection reset while
+    reading the body (OSError), a body that is not an object, or a key set with no usable signing
+    key escaped as a 500 or read as a bad token (401). Here they all become
+    `PyJWKClientConnectionError`, which the middleware answers with a retryable 503.
+
+    ⚠ SCOPED TO `get_signing_keys`, WHICH NEVER SEES THE TOKEN. It only fetches and reads the key
+    set, so nothing raised here can be a malformed token (that stays 401, from the token's own
+    decode). An unknown key id against a good key set is raised by `get_signing_key`, outside
+    this wrapper, and stays a `PyJWKClientError` (401). Never accepts anything: it only changes
+    which refusal is given.
+    """
+
+    def get_signing_keys(self, refresh=False):
+        try:
+            return super().get_signing_keys(refresh)
+        except jwt.PyJWKClientConnectionError:
+            raise
+        except (jwt.PyJWKClientError, jwt.PyJWKSetError, ValueError, OSError) as e:
+            raise jwt.PyJWKClientConnectionError(
+                f'The sign-in key endpoint gave an unusable answer: {e!r}') from e
 
 
 def _get_jwks_client():
@@ -44,8 +75,8 @@ def _get_jwks_client():
     if _jwks_client is None:
         supabase_url = getattr(settings, 'SUPABASE_URL', '')
         if supabase_url:
-            _jwks_client = PyJWKClient(f"{supabase_url}/auth/v1/.well-known/jwks.json",
-                                       timeout=JWKS_FETCH_TIMEOUT)
+            _jwks_client = _SignInKeyClient(f"{supabase_url}/auth/v1/.well-known/jwks.json",
+                                            timeout=JWKS_FETCH_TIMEOUT)
     return _jwks_client
 
 
@@ -206,6 +237,8 @@ class SupabaseAuthMiddleware:
                 # is good. Stay anonymous (never accept it), but flag it so a door that needs a
                 # login answers a retryable 503, not the clear "no" of a 401. Must sit ABOVE
                 # `PyJWTError`, which it subclasses. An unknown kid is NOT this (it stays 401).
+                # TD-1441: `_SignInKeyClient` also raises this for a broken key-endpoint answer
+                # (not JSON, reset mid-read, not an object, no usable signing key).
                 logger.warning(f"JWKS fetch failed; sign-in cannot be checked: {e}")
                 request.auth_unavailable = True
 
@@ -232,8 +265,10 @@ def require_auth(view_func):
     def wrapper(request, *args, **kwargs):
         if not request.user_id:
             if getattr(request, 'auth_unavailable', False):   # TD-1291
-                return JsonResponse({'error': AUTH_UNAVAILABLE_DETAIL, 'code': 'auth_unavailable'},
-                                    status=503)
+                response = JsonResponse(
+                    {'error': AUTH_UNAVAILABLE_DETAIL, 'code': 'auth_unavailable'}, status=503)
+                response['Retry-After'] = str(AUTH_RETRY_AFTER_SECONDS)   # TD-1441
+                return response
             return JsonResponse(
                 {'error': 'Authentication required'},
                 status=401
