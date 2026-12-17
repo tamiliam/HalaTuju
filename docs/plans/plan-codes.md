@@ -20,7 +20,7 @@ Every plan has a unique 3-letter code. Sprint IDs are `CODE-NN` (see the Sprint 
 | AUD | `docs/plans/2026-12-14-audit-fix-sprints.md` | active |
 | TDF | `docs/plans/2026-12-14-td-fix-session-brief.md` | active |
 | INC | `docs/plans/income/income_roadmap.md` | open (INC-01 to INC-04 and INC-08 done; INC-06 into CK2-12; INC-07, INC-13, INC-14 dropped; INC-15 into LRN-08; INC-05, 09 to 12 left; owner 17 Dec 2026) |
-| OCR | `docs/plans/archive/ocr-first-roadmap.md` | done / archived 17 Dec 2026; follow-on owner steps OCR-1 (paid 34-doc re-check) and OCR-2 (spot-check 7 docs) |
+| OCR | `docs/plans/archive/ocr-first-roadmap.md` | done / archived 17 Dec 2026; follow-on owner steps OCR-21 (paid 34-doc re-check) and OCR-22 (spot-check 7 docs) |
 | SEM | `docs/plans/2026-12-01-semester-results-build.md` | done (SEM-01 built; SEM-00 re-read ran 6 Dec 2026, confirmed 17 Dec; follow-ups TD-1248, TD-1249) |
 | BUM | `docs/plans/archive/2026-10-28-bumi-and-islamic-coverage-roadmap.md` | done / archived 17 Dec 2026 (sprints A to F2 on main; yearly Bumi re-check added to domain-rules.md; follow-ups TD-1251 to TD-1254) |
 | HOS | `docs/plans/archive/2026-11-07-higher-owed-spm-only.md` | done (the fix landed on main in 4c950f88a, 7 Nov 2026; the leftover draft branch fix-higher-owed-spm was deleted 17 Dec, owner ok) |

@@ -530,6 +530,7 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-801** - A wrongly dated export can flood the missing-row alert - low
 - **TD-804** - The en file has no scholarship.docs.pathwayCheck.status.uncertain key - low
 - ~~**TD-810** - officerCockpit.test.ts is 1769 lines - low~~ **Closed per the body (index refreshed 2026-12-16).**
+- **TD-813** - A slip or EPF with no kept text can still corroborate a parent IC - medium
 - **TD-816** - An STR page that holds a photo of the MyKad front can corroborate a parent IC by itself - medium
 - **TD-824** - The birth-certificate father row is not position-checked - low
 - **TD-825** - BT / BTE on a card is treated as "cannot place" - low
@@ -880,6 +881,10 @@ Each is an open entry with a defining line in the register body (read it there).
 - **TD-1253** - Fixture drift: UL0481001, FB0500001 and IKBN-DIP-002 - low
 - **TD-1254** - Course cards show only the first campus - low
 - **TD-1255** - Reject or suspend a sponsor takes no reason (was SPN-05a) - low
+- **TD-EPF-1** - The live EPF rules read puts the parent's IC in `employer`; the "000000000" no-employer proof is lost - high
+- **TD-EPF-2** - The EPF rules read gives a wrong statement_date on 3 of 28 statements - medium
+- **TD-EPF-3** - On a photo, the EPF rules read copies an OCR letter drop into the member name - medium
+- **TD-EPF-4** - The dry run's `_tidy_amount` keeps a glued "RM12345.60" as text - low
 
 ### Clusters worth doing as one job
 - **A screen answering a server question for itself (2026-10-28)** — requests #40, #41, #45 and the

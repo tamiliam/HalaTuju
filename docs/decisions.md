@@ -11,8 +11,8 @@
 | INC-3 | Drop INC-13 and INC-14 |
 | OFR-1 | S7 split into OFR-07a and OFR-07b |
 | OFR-2 | TD-1248 first |
-| OCR-1 | Paid 34-doc re-check on the live genuineness path after v3.2.0, before CK2-25 and TD-1162 |
-| OCR-2 | The owner spot-checks the 7 docs, then OCR-16 gets a prompt sprint or is dropped |
+| OCR-1 (step OCR-21) | Paid 34-doc re-check on the live genuineness path after v3.2.0, before CK2-25 and TD-1162 |
+| OCR-2 (step OCR-22) | The owner spot-checks the 7 docs, then OCR-16 gets a prompt sprint or is dropped |
 | LRN-1 | Only the LL2b phone check is still open |
 | LRN-2 / RPL-2 | Park the replay lens (LRN-00) until 40+ decided cases on one engine version |
 | RPL-1 | Drop the A5 report; the file stays as the owner runbook for LRN-00 |

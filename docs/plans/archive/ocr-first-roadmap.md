@@ -1,8 +1,8 @@
 Status: done / archived 17 Dec 2026 (moved from docs/plans/ by the old-plan sweep). Corrections: OCR-16 is DORMANT (`GENUINENESS_MODEL` unset on live, rolled back 30 Nov); OCR-18 is done and closed (UMS lane 29 Nov, TNB photo lane 6 Dec, EPF failed Gate 1 on 6 Dec at 89.8% against 98%); OCR-15 capture and census ran 29 Nov (94 of 94 checkable right); TD-1005 is fixed in code (the blocker is Gate 1).
 
 Two follow-on owner steps (said by the owner in the station session, 17 Dec 2026):
-- **OCR-1:** a paid 34-doc re-check on the live default genuineness path after v3.2.0, before CK2-25 and TD-1162. Needs the owner's yes to spend.
-- **OCR-2:** after OCR-1, the owner spot-checks the 7 docs (free); then OCR-16 gets a prompt sprint or is dropped. No OCR-16 flip before CK2-25 and TD-1162 land. Retiring `FLASH_25_CASCADE` is a sprint (Opus build, paid eval, MODEL_VERSION bumps, phone check), not a small change, because it sits on the live default genuineness path.
+- **OCR-21** (owner ruling OCR-1): a paid 34-doc re-check on the live default genuineness path after v3.2.0, before CK2-25 and TD-1162. Needs the owner's yes to spend.
+- **OCR-22** (owner ruling OCR-2): after OCR-21, the owner spot-checks the 7 docs (free); then OCR-16 gets a prompt sprint or is dropped. No OCR-16 flip before CK2-25 and TD-1162 land. Retiring `FLASH_25_CASCADE` is a sprint (Opus build, paid eval, MODEL_VERSION bumps, phone check), not a small change, because it sits on the live default genuineness path.
 
 # HalaTuju: OCR first, AI as the fallback, and retiring Gemini 2.5 (roadmap)
 
