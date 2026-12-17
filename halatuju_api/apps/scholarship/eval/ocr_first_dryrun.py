@@ -1,6 +1,6 @@
 """OCR-first dry run: how often do FIXED RULES alone already agree with the truth? (S0, 2026-11-18)
 
-Roadmap: ``docs/plans/ocr-first-roadmap.md`` (section 2, Phase 0). A HAND-RUN measurement, never a
+Roadmap: ``docs/plans/archive/ocr-first-roadmap.md`` (section 2, Phase 0). A HAND-RUN measurement, never a
 test, and FREE: it runs ONLY on cached OCR text in the local, gitignored corpus (``README.md``; real
 PII). No network, no model call, no OCR call, nothing written. It prints COUNTS only: no name, no
 IC, no value, no key. Committed tests: ``tests/test_ocr_first_dryrun.py`` (synthetic twins).

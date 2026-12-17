@@ -117,6 +117,11 @@ python manage.py sync_stpm_mohe --csv data/stpm/mohe_2027.csv --apply
 python manage.py validate_stpm_urls
 # --fix flag clears dead URLs; --limit N checks first N only
 
+# 4b. Yearly Bumi re-check (owner ruling 17 Dec 2026, plan BUM): re-scrape with both extra flags so
+#     a course that becomes, or stops being, Bumi-only is caught. Diff the flags against the DB (two
+#     signals must agree, lessons L539) before any change. Do the same for the UP_TVET refresh.
+python manage.py scrape_mohe_stpm --with-bumi --with-syarat --output data/stpm/mohe_2027_bumi.csv
+
 # 5. For new programmes: parse requirements manually, add to DB
 # 6. For removed programmes: consider marking inactive
 # 7. Run golden master

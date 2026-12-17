@@ -1,8 +1,10 @@
+Status: done / archived 17 Dec 2026
+
 <!-- Decomposed via Settings/_workflows/implementation-planning.md; owner-approved 2026-10-28. -->
 
 # Roadmap — Bumiputera courses + Islamic subjects
 
-> **Status (checked 2026-11-05): In progress (2026-10-30).** Sprints A to F2 live; later steps not confirmed done.
+> **Status (17 Dec 2026): DONE.** Sprints A, B, C, D1, D2, F1, F1b and F2 are on main and live (checked against origin/main; no feature flag gates Bumi). Sprint E was dropped on 28 Oct (the STPM data was already exact), but its check recurs: the yearly refresh now includes the Bumi re-check (`--with-bumi --with-syarat`, see `docs/domain-rules.md`). The branches `sprint-a-bumi-data` and `sprint-b-bumi-toggle` are fully on main. The orphaned follow-ups are now TD-1251 (20 TVET courses with no `req_malaysian`, eligibility), TD-1252 (59 F2 and 90 F1 rows never loaded), TD-1253 (fixture drift) and TD-1254 (course cards show the first campus only). Still open outside this plan: the 92 out-of-scope held differences and the college lists for the 2 Bumi matric tracks. The GIATMARA question is answered: the 4 silent pages stay open (owner, 30 Oct 2026). Guard watch point: `test_bumiputera_blind.py` pins `offer_course_match.py`, `services/offer_sync.py` and `apply_copy.py`; UNT-03 and UNT-04 must not move them without re-pointing that test. The runbooks now sit in `docs/deployment.md`.
 
 ## Context
 At launch we left out three things on purpose:

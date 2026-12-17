@@ -7,13 +7,19 @@ Plan code `MPA` (see `docs/plans/plan-codes.md`). IDs are permanent; the old nam
 | ID | Goal | Status | Commit |
 |---|---|---|---|
 | MPA-01 | M1 which application stops being positional | done | d7d3c2a54 |
-| MPA-02 | M2 a student can hold two applications, end to end | parked (trigger: a second programme is close) |  |
-| MPA-03 | M3 the two entry contexts | parked (same trigger) |  |
-| MPA-04 | M4 the picker and the switcher | parked (same trigger) |  |
+| MPA-02 | M2 a student can hold two applications, end to end | parked (trigger: a second organisation is onboarded; re-ask TD-353) |  |
+| MPA-03 | M3 the two entry contexts | mostly done (login carry and organic chooser built); the rest merges into MPA-04 |  |
+| MPA-04 | M4 the picker and the switcher | parked (same trigger); cut to the switcher, the application-aware list and the closed-card listing |  |
 
 Old name -> new ID: M1 -> MPA-01; M2 -> MPA-02; M3 -> MPA-03; M4 -> MPA-04.
 
-> **Status (checked 2026-11-05): Parked - partly done (M1 only; M2-M4 not approved, re-plan when a second programme is close).**
+> **Status (updated 17 Dec 2026, owner rulings): parked.** **Trigger: a second organisation is onboarded; re-ask TD-353 then** (owner, 6 Oct 2026). A second programme is not the trigger: four active gifts of one organisation (BrightPath) already exist, with one round open, and no student holds two in-play applications (live count, 17 Dec). MPA-01 is done. MPA-03 is mostly done: the gift code `?p=` is kept through sign-in and the Google round trip (`halatuju-web/src/lib/applyProgramme.ts`, `applyPagePath.ts`, `auth/callback/page.tsx`) and the organic route is the bare `/apply` chooser (TD-189). What is left of MPA-03 (confirm nothing shows a second gift while `?p=` is in force) merges into MPA-04, which is cut to the switcher, the application-aware list and the closed card listing the student's own applications.
+>
+> **Why the gate matters at onboarding.** Today's gate (`apply_gate.py`, `IN_PLAY_STATUSES`) counts `awarded`, `active` and `maintenance` as in play, in ANY organisation. As built, every funded BrightPath scholar would be blocked from applying to a second organisation for the whole life of her award; ruling 1 of 5 Oct limits that block to the SAME organisation. MPA-02 relaxes the gate to per-organisation. It touches eligibility and identity: Opus builds it, adversarial review, owner phone check. At onboarding ask once: should a student hold one application in play in EACH organisation before the new organisation's first round opens? (a) Yes, build MPA-02 to MPA-04 first (recommended); (b) No, open with today's gate.
+>
+> **Overlap with the FAQ plan.** FAQ 8.5 ("Can I apply again next round?", reads `services/apply_gate.py`) must state today's rule: one application in play, a finished one never blocks, a stalled one is released when an officer closes it (TD-352). MPA-02 must change FAQ 8.5 in the same change when it relaxes the gate. FAQ 2.5 (the gift chooser) overlaps MPA-04. FAQ ships first (after v3.2.0). FAQ Q9's `?programme=` is a stateless public parameter and is not a mechanism MPA-03 can reuse.
+>
+> **MPA-02 clean-up already done:** TD-341 (banner `applications[0]`) and TD-346 (the "several" copy) were fixed 11 Nov; drop them from MPA-02's to-do. The `_current_application` docstring (`views/common.py`) still says "one cohort exists"; fix it when MPA-02 is built.
 
 **Drafted 2026-07-28** per `Settings/_workflows/implementation-planning.md`.
 
@@ -162,7 +168,7 @@ another organisation.
 **Acceptance.** A student applies to two programmes, uploads to each, and reaches two independent
 outcomes. An org_admin at A sees no trace of B. A test pins the fence.
 
-### MPA-03 [M3] — the two entry contexts  ·  complexity: MEDIUM
+### MPA-03 [M3] — the two entry contexts (MOSTLY DONE 17 Dec 2026; rest merges into MPA-04)  ·  complexity: MEDIUM
 
 **Goal.** Scenario 1 and scenario 2 both behave as described.
 
@@ -174,7 +180,7 @@ lists the open programmes (scenario 2's "student aid" surface).
 **Acceptance.** Arriving via Inspire's link and registering shows Inspire only, start to finish.
 Arriving organically lists what is open. A test covers the login round trip.
 
-### MPA-04 [M4] — the picker and the switcher  ·  complexity: LOW–MEDIUM
+### MPA-04 [M4] — the picker and the switcher (PARKED; cut to the switcher, the application-aware list and the closed-card listing, plus MPA-03's rest)  ·  complexity: LOW–MEDIUM
 
 **Goal.** The stray student is served, and a student holding two applications can move between them.
 

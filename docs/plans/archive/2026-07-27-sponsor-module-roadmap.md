@@ -1,3 +1,5 @@
+Status: done / archived 17 Dec 2026
+
 # Sponsor module enrichment — roadmap (S4 remaining)
 
 ## Sprint IDs (standard of 17 Dec 2026)
@@ -6,15 +8,17 @@ Plan code `SPN` (see `docs/plans/plan-codes.md`). IDs are permanent; the old nam
 
 | ID | Goal | Status | Commit |
 |---|---|---|---|
-| SPN-01 | S1 sponsor module first sprint | done | not found (see CHANGELOG, sponsor S1) |
+| SPN-01 | S1 sponsor module first sprint | done | f69be3c48 |
 | SPN-02 | S1.1 | done | a9b2d97dc (close) |
 | SPN-03 | S2 wallet-credit interface | done | 5c96b0010 |
 | SPN-04 | S3 org admin decides what sponsors hear | done | e9cd62e95 |
-| SPN-05 | S4 reason, email log, CSV export | parked (trigger: the sponsor cluster is picked up) |  |
+| SPN-05a | S4 reason on reject / suspend | moved to TD-1255 (no sprint) |  |
+| SPN-05b | S4 per-sponsor email log on the detail page | dropped (owner, 17 Dec 2026) |  |
+| SPN-05c | S4 CSV export of a sponsor's statement | dropped (owner, 17 Dec 2026) |  |
 
-Old name -> new ID: S1 -> SPN-01; S1.1 -> SPN-02; S2 -> SPN-03; S3 -> SPN-04; S4 -> SPN-05.
+Old name -> new ID: S1 -> SPN-01; S1.1 -> SPN-02; S2 -> SPN-03; S3 -> SPN-04; S4 -> SPN-05 (split 17 Dec 2026 into 05a, 05b, 05c).
 
-> **Status (checked 2026-11-05): Parked - partly done (S1, S1.1, S2, S3 and sortable tables shipped; S4 reason, email log and CSV export not built, parked with the sponsor cluster).**
+> **Status (17 Dec 2026): done / archived.** SPN-01 to SPN-04 and the sortable tables shipped (on origin/main). Of S4, the reason on reject / suspend is now TD-1255 (no sprint); the email log and the CSV statement export are dropped (owner, 17 Dec 2026; no request in months, and the per-kind email counts already show in the admin panel). Reopen from a real finance or sponsor request.
 
 **Design of record:** <https://claude.ai/code/artifact/9eec1f75-e38d-49d3-9df9-d4ad7a7b9fe3>
 (both screens + the email panel, built on real production figures).
@@ -47,7 +51,7 @@ unbuilt half of the roadmap lives in the repo rather than a scratch file. S1/S1.
 
 ---
 
-## SPN-05 [S4] — reason, log, export
+## SPN-05 [S4] — reason, log, export (05a = TD-1255; 05b and 05c dropped, owner 17 Dec 2026)
 
 - **A suspension or rejection needs a reason.** There is no field for one today. If we start
   emailing the sponsor we must be able to say why — so a mandatory note on reject/suspend, stored,

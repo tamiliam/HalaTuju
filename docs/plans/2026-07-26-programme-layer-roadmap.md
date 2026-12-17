@@ -7,17 +7,17 @@ Plan code `PRL` (see `docs/plans/plan-codes.md`). IDs are permanent; the old nam
 | ID | Goal | Status | Commit |
 |---|---|---|---|
 | PRL-01 | P1a structural foundation (Programme layer) | done | fed3ea40c |
-| PRL-02 | P1b rule defaults, routing, reviewer programme scoping | parked (trigger: a second programme runs) |  |
+| PRL-02 | P1b routing, reviewer scoping, bursary_e2e, rule defaults | split (17 Dec 2026): PRL-02a routing done, PRL-02b scoping done as ReviewerGift, PRL-02d bursary_e2e done; PRL-02c rule defaults parked, decided after UNT-11 | 02a: services/intake.py:62 |
 | PRL-03 | P2a sponsor wallet per programme | done | bd2e6799d |
 | PRL-04 | P2b payment run pays one gift | done | 03c426c93 |
 | PRL-05 | P3 sponsor programme membership | done | 054142f01 (status commit; code in the 26 Jul P3 commits) |
 | PRL-06 | P4a wallet-credit record and sign-off chain | done | 908dac1a8 |
 | PRL-07 | P4b wallet-credit endpoints and identity on the chain | done | 3e11699b6 |
-| PRL-08 | P4b-ii programme-grouped statement | parked (trigger: see its section) |  |
+| PRL-08 | P4b-ii programme-grouped statement | dropped (owner, 17 Dec 2026) |  |
 
 Old name -> new ID: P1a -> PRL-01; P1b -> PRL-02; P2a -> PRL-03; P2b -> PRL-04; P3 -> PRL-05; P4a -> PRL-06; P4b -> PRL-07; P4b-ii -> PRL-08.
 
-> **Status (checked 2026-11-05): Parked - partly done (P1a, P2, P3, P4a and P4b shipped; P1b rule defaults and reviewer programme scoping, and P4b-ii, not built, trigger-parked; re-plan when a second programme runs).**
+> **Status (updated 17 Dec 2026, owner rulings): done except one parked item.** P1a, P2, P3, P4a and P4b shipped. Of P1b: routing is done (`services/intake.py:62` takes `programme_code` and raises on ambiguity), reviewer scoping is done as `ReviewerGift` (TD-531 fixed; TD-540, dropping the write-only `PartnerAdmin.programme` mirror, is still open) and `bursary_e2e.py` now sets the programme (lines 150-152, 190). **PRL-02c (rule defaults on `Programme`) is a separate parked item, decided after UNT-11.** It is not merged into UNT-11: UNT-11 is a pure refactor (one reader seam, no migration, empty golden diff), while PRL-02c adds threshold columns and fallback behaviour. UNT-11's finding lists which fields differ between gifts; re-plan PRL-02c on that finding. **PRL-08 (programme-grouped statement) is dropped** (owner, 17 Dec 2026; one sponsor holds approved memberships in two gifts, which does not justify a sponsor-facing layout).
 
 **Status:** owner-approved model, 2026-07-26. Sprint briefs below are ready for `sprint-start.md`.
 **Supersedes:** the sequencing of Phase 3 in `docs/plans/archive/2026-07-14-platform-roadmap-draft.md` (see "How this re-bases the platform roadmap" below). The PRD's §2 org/module model still stands; its implicit assumption that a tenant runs exactly ONE programme does not.
@@ -121,7 +121,13 @@ the `rls_enabled_no_policy` nor the anonymous-access list. Retro:
 the code (the safe direction: additive columns the live code ignores). The next functional push
 carries it. **Owner-gated, as every HalaTuju deploy is.**
 
-### PRL-02 [P1b] — Rule defaults + routing + reviewer scoping (NOT started)
+### PRL-02 [P1b] — Rule defaults + routing + reviewer scoping (SPLIT 17 Dec 2026; only PRL-02c is open)
+
+> **17 Dec 2026 update (owner rulings; review of the same day).**
+> - **PRL-02a routing: DONE.** `services/intake.py:62` takes `programme_code`, raises on ambiguity; PF-1 resolved 28 Jul.
+> - **PRL-02b reviewer scoping: DONE as `ReviewerGift`** (`apps/courses/models_staff.py`; no rows = every gift, rows narrow the assignment list, never the read boundary; TD-531 fixed 7 Nov). The nullable `PartnerAdmin.programme` described below was not built that way; TD-540 (drop the write-only mirror) is still open.
+> - **PRL-02d `bursary_e2e.py`: DONE** (it now creates a Programme and sets `cohort.programme`; the "worth picking up" bullet below is closed).
+> - **PRL-02c rule defaults: PARKED, decided after UNT-11.** Separate from UNT-11 (see the status line above). Sabah and Degree each author their own thresholds, so nothing is pressing.
 
 - **Goal:** Move the rule tunables up to become programme-level defaults with per-intake overrides, make routing programme-aware, and add reviewer programme scoping.
 - **Scope:**
@@ -253,7 +259,9 @@ now narrow through `sponsorship.visible_donations`, with a source guard. 4678 py
 **▶ AT DEPLOY: apply `0125` migrate-first, THEN merge/push.** Post-check: all three email columns
 empty on every row; confirmed-donation total per programme unchanged.
 
-### PRL-08 [P4b-ii] — programme-grouped statement (DEFERRED, trigger-parked)
+### PRL-08 [P4b-ii] — programme-grouped statement (DROPPED, owner 17 Dec 2026)
+
+> **Dropped by the owner on 17 Dec 2026.** A live count shows one sponsor with approved membership in more than one gift, so the old trigger is only just met and does not justify a sponsor-facing layout. The statement item in the sponsor plan (SPN-05c) is dropped too. If it is ever wanted, start from a Claude Design prototype and add a programme code to each statement row first. The text below is kept for the record.
 
 The admin HTTP surface to drive the chain, and `sponsor_statement` grouped by programme (it
 already renders both ledgers). Returns (lapsed/cancelled allocations) must show as their own

@@ -292,7 +292,7 @@ def exact_read(text, *, from_text_layer=False, page1_layer='', prior=None, profi
 def ocr_first_lanes() -> tuple:
     """The rules lanes switched ON (OCR-first S1, 2026-11-19): the env var ``OCR_FIRST_LANES``, a comma
     list ("ua:UMS"); a test sets ``settings.OCR_FIRST_LANES``. Empty by default: every lane starts OFF and
-    is switched on only after it passes Gate 1 on held-out letters (docs/plans/ocr-first-roadmap.md).
+    is switched on only after it passes Gate 1 on held-out letters (docs/plans/archive/ocr-first-roadmap.md).
     Read here, not in settings/base.py, which is at its size allowance (`test_code_standards`)."""
     import os
     from django.conf import settings

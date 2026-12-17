@@ -1,6 +1,6 @@
 # Bumiputera + Islamic course inventory — 2026-10-28 (Sprint A)
 
-Roadmap: `docs/plans/2026-10-28-bumi-and-islamic-coverage-roadmap.md`. No database writes were made.
+Roadmap: `docs/plans/archive/2026-10-28-bumi-and-islamic-coverage-roadmap.md`. No database writes were made.
 
 ## How it was measured
 - `scrape_mohe_stpm --with-bumi --with-syarat` (new flags) over MOHE e-Panduan, SPM category A and STPM S + A.

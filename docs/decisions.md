@@ -5071,7 +5071,7 @@ courses). Any other rule difference splits (9 programmes, listed in the file's `
 after round 1 "Diploma Kompetensi Elektrik (Kuasa)" splits in two, TVET-45703 / TVET-48203).
 **Pages silent on Bumiputera are open.** 4 GIATMARA campuses (Ayer Hitam, Tanjung, Gombak, Kuala Kedah) print
 no Bumiputera card (3 no citizenship card either), so their rows are open to everyone those pages admit,
-each split from its Bumi-only programme. Owner question raised; until ruled, the page decides.
+each split from its Bumi-only programme. Owner question raised; **owner ruled 30 Oct 2026 (F2 close): they stay open** (the page decides). Plan BUM review, 17 Dec 2026.
 **Institutions.** One `MARA-NNN` per distinct campus with a clean row (233; GIATMARA 209, IKM 13, KKTM 10,
 MJII 1), type ILKA, category MARA (-> pathway `mara`), subcategory = acronym = the kind; the name is the
 bracketed official name ("Institut Kemahiran MARA Sik") or the GIATMARA campus; states in prod's spelling

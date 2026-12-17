@@ -1,6 +1,6 @@
 """OCR-first Gate 1: may ONE lane (a document type + issuer) be read by rules alone? (S0, 2026-11-18)
 
-Roadmap: ``docs/plans/ocr-first-roadmap.md``, section 2 ("The proposed THRESHOLD rule"). A PURE
+Roadmap: ``docs/plans/archive/ocr-first-roadmap.md``, section 2 ("The proposed THRESHOLD rule"). A PURE
 function: counts in, a verdict and the reasons out. It never reads a file, a model or the database,
 so every later sprint (S1 onwards) and the dry-run tool (``eval/ocr_first_dryrun.py``) share ONE rule.
 

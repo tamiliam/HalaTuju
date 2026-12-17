@@ -59,7 +59,7 @@ classification doc, slow-moving).
     ~82% Awam and ~39% from providers we lack (agriculture, MARA, craft, regional colleges). **Spike findings:** codes
     (`TVET/QP…`) don't match our synthetic `IJTM-*`/`IKBN-*`; requirements sit behind Semak-Kelayakan detail pages; the
     catalogue mixes Awam/Swasta — so this is a ~1000-programme ACQUISITION, not a refresh.
-  - **UP_TVET Sprint 2 — ingest (PENDING, golden-master-adjacent):** add new programmes into the BE `tvet` bucket. Run
+  - **UP_TVET Sprint 2 — ingest (✅ DONE 2026-10-29/30, Bumi sprints F1, F1b and F2; plan BUM):** Awam only, ids `TVET-<lowest id_kursus>`, rules parsed from the pages, and the `record_status('uptvet', …)` carry is done (`scrape_uptvet.py`, `audit_uptvet.py`). The original brief follows: add new programmes into the BE `tvet` bucket. Run
     the inventory first to settle **`Sektor = Awam` only vs include Swasta** (owner) + the per-institution priority; pick
     the course_id scheme (likely the portal `id_kursus`); decide a TVET requirements strategy (parse Semak-Kelayakan
     pages vs a conservative default). New `CourseRequirement` rows feed the eligibility DataFrame → careful validation.

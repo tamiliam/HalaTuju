@@ -66,7 +66,7 @@ Moved word for word from halatuju_api/CLAUDE.md on 2026-11-03. CLAUDE.md keeps t
    WHERE e->>'course_id' IN (D2))` and `SELECT count(*) FROM api_student_profiles WHERE
    chosen_programme->>'course_id' IN (D2)`; if either is non-zero, decide with the owner first.
    ROLLBACK, one transaction, D2 = the 66 ids of `data/spm/spm_new_courses_D2.json`
-   (also the list in `docs/plans/2026-10-28-bumi-and-islamic-coverage-roadmap.md`, Sprint D2):
+   (also the list in `docs/plans/archive/2026-10-28-bumi-and-islamic-coverage-roadmap.md`, Sprint D2):
    `DELETE FROM saved_courses / admission_outcomes / course_tags / courses_career_occupations /
    course_requirements / course_institutions WHERE course_id IN (D2)`, then `DELETE FROM courses WHERE
    course_id IN (D2)`, then `DELETE FROM institutions WHERE institution_id = 'MARA-BPT'` (only after its
