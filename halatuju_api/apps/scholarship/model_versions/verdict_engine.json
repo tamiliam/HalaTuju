@@ -272,8 +272,8 @@
     "also_ok": []
   },
   "2026-12-17.1": {
-    "digest": "1505500f07369c12b6810fc523cec94ef25c0fe71fa36fddda6c60d9d2d9c353",
-    "note": "TD-1457 part 1 (batch 84, with salary_doc 1.8.0; review round 1 replaced this entry's earlier digest 894a0cdf, which was never live). The salary-slot reader now gives a self-declaration's signing date as signed_date, and income_engine/identity_checks.student_income_proof_check passes it on as the point signedDate. The date is read and served but used by nothing yet: no chip, band, freshness or verdict reads signedDate (the Date chip on a salary_slip still reads period only, and the student checklist filters signedDate out), so no answer changes against 2026-12-16.4. The no-name-and-no-IC task hold (resolution_doc_match._income_proof) sits outside this digest.",
+    "digest": "b34c978379f29e8eb44fc0147c19d93a846ebc8c5ae456616f2033d8b31e55e9",
+    "note": "TD-1457 part 1 (batch 84, with salary_doc 1.8.0; branch only, never live; review rounds 1 and 3 replaced this entry's earlier digests 894a0cdf, 9d66b578 and 1505500f). The salary-slot reader gives a self-declaration's signing date as signed_date, and income_engine/identity_checks.student_income_proof_check passes it on as the point signedDate. No chip, band or freshness rule reads signedDate. A nameless self-declaration (salary_slip slot, scored as a declaration, a signing date, no name and no IC) is now held as unreadable (resolution_doc_match._income_proof), and the student is told the form needs the signer's name or IC number (coach word declaration_signer_missing, from income_engine/advice; resolution_doc_match.declaration_signer_missing and the doc_red_keys rule it reads are pinned here). Payslips, EPF statements and KWSP screenshots with no name behave as before.",
     "also_ok": []
   }
 }

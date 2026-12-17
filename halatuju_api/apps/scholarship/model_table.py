@@ -55,7 +55,10 @@ MODELS = {
         # TD-1044 part B: what slip_ic_match reads (the stamp's keys, the digit compare)
         + [(f'{_APP}/slip_ic.py', n) for n in ('STAMP_KEY', 'SOURCE_KEY')]
         + [(f'{_APP}/vision/names.py', n) for n in ('_canonical_nric', 'nric_close', 'nric_match')]
-        + [(f'{_APP}/fact_bands.py', 'HIGHER_RESULTS_UNREADABLE'), (f'{_APP}/offer_exact.py', 'ISSUER_PRINTS_NO_IC')] + [(f'{_APP}/vision/warning_topics.py', n) for n in ('KEY', 'PAYSLIP_ONLY_TOPICS', 'valid_topics')] + [(f'{_APP}/doc_parse_epf.py', n) for n in ('epf_shown_date', 'epf_shown_balance')],  # case 1048 topic codes; EPF old-value display
+        + [(f'{_APP}/fact_bands.py', 'HIGHER_RESULTS_UNREADABLE'), (f'{_APP}/offer_exact.py', 'ISSUER_PRINTS_NO_IC')] + [(f'{_APP}/vision/warning_topics.py', n) for n in ('KEY', 'PAYSLIP_ONLY_TOPICS', 'valid_topics')] + [(f'{_APP}/doc_parse_epf.py', n) for n in ('epf_shown_date', 'epf_shown_balance')]  # case 1048 topic codes; EPF old-value display
+        # TD-1457 (review r3): income_engine/advice names a held nameless self-declaration
+        + [(f'{_APP}/resolution_doc_match.py', 'declaration_signer_missing')]
+        + [(f'{_APP}/doc_red_keys.py', n) for n in ('person_red', 'red_keys', 'PERSON_RED_KEYS')],  # what it reads
     },
     'results_doc': {
         'constant': (f'{_G}/results_doc.py', 'MODEL_VERSION'),

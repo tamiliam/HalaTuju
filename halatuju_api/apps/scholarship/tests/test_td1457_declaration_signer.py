@@ -73,6 +73,14 @@ class TheReaderTests(SimpleTestCase):
         for letter in THIRD_PARTY_LETTERS:
             self.assertIn(letter, HINT)
 
+    def test_an_officials_first_person_letter_and_a_countersigner_are_not_the_signer(self):
+        # Review round 3 (phase C): "Saya ... mengesahkan" from an official is a confirmation letter, and a
+        # countersigning official (a ketua kampung) is never taken as the declaration's signer.
+        self.assertIn('A first-person letter written BY an official ("Saya ... mengesahkan" from a ketua kampung, '
+                      'penghulu, employer or officer) is such a confirmation letter, NOT a self-declaration.', HINT)
+        self.assertIn('A COUNTERSIGNING official (for example a ketua kampung) is like the witness: never take their '
+                      'name or IC as the signer\'s.', HINT)
+
     def test_the_signer_rule_is_not_triggered_by_a_confirmation_title(self):
         # Review round 1: 1.7.0 named "PENGESAHAN" / "confirmation form" / "statement of income" as declarations.
         for wide in ('PENGESAHAN / confirmation form', 'a statement of income', 'Borang Akuan Pengesahan'):
