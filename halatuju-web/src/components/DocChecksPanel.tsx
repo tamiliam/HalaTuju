@@ -83,8 +83,9 @@ function BillBlock({ bill, chips }: { bill: BillChecks; chips: DocChipData[] }) 
         <Row label={t(`${P}billValue.amount`)}>{bill.amount || none}</Row>
         {bill.period !== bill.billMonth && <Row label={t(`${P}billValue.period`)}>{bill.period || none}</Row>}
       </dl>
+      {/* TD-1458 (owner, request #1219): a bill in another person's name is fine, so the note is neutral grey, never red. */}
       {bill.nameNote === 'unrelated' && (
-        <p className="text-xs text-critical-600">{t(`${P}utilityNote.unrelated`, { name: bill.holder })}</p>
+        <p className="text-xs text-ground-500" data-bill-other-name>{t(`${P}utilityNote.unrelated`, { name: bill.holder })}</p>
       )}
       {(bill.reasonableDetail === 'water_only' || bill.reasonableDetail === 'electricity_only') && (
         <p className="text-xs text-ground-400">{t(`${P}utilityNote.${bill.reasonableDetail}`)}</p>

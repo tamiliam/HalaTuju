@@ -76,7 +76,9 @@ export const basicsFourChecks: ManualChapter = {
         <strong> Type</strong> (the right kind of bill),
         <strong> Name</strong>, <strong>Address</strong> and <strong>Date</strong>. The amount is a plain
         value with no colour. <strong>Name</strong> is green when the holder is the student or someone in the
-        family, grey when the bill shows no name, and red when it is in an unrelated person&rsquo;s name.
+        family, and grey when the bill shows no name. A bill in another person&rsquo;s name is fine: its
+        <strong> Name</strong> chip is grey and says &ldquo;In another person&rsquo;s name&rdquo;, for the officer and the
+        student alike. It is never red, the student is not asked about it, and the officer gets a quiet note only.
         <strong> Address</strong> is green when it matches the application, red when it does not, and amber when
         it could not be checked. <strong>Date</strong> is green up to 3 months old, amber from 3 to 6 months
         (or when no date shows) and red over 6 months. The drawer shows the chips only, with no reason line:

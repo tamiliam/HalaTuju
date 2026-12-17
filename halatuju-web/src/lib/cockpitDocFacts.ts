@@ -90,13 +90,14 @@ function utilityDateFact(s: string | undefined | null): DocumentFactLabel {
 }
 
 /**
- * Utility-bill NAME chip (chip Sprint 2): read from what `utility_check` serves. Red when the holder
- * is 'unrelated' to the family; grey when the bill has no name; else green. Known gap: green also
- * covers "no reference name to compare" (docs/document-chip-standard.md, Known gaps). The server's
- * twin is `doc_chips._bill_name_status`.
+ * Utility-bill NAME chip (chip Sprint 2): read from what `utility_check` serves. Grey and neutral when
+ * the holder is 'unrelated' to the family ("In another person's name": owner, request #1219, TD-1458,
+ * 17 Dec 2026, a bill in another person's name is fine, never red); grey when the bill has no name;
+ * else green. Known gap: green also covers "no reference name to compare"
+ * (docs/document-chip-standard.md, Known gaps). The server's twin is `doc_chips._bill_name_status`.
  */
 function utilityNameFact(name: unknown, note: unknown): DocumentFactLabel {
-  if (note === 'unrelated') return { key: 'name', status: 'not' }
+  if (note === 'unrelated') return { key: 'name', status: 'unknown' }
   return { key: 'name', status: typeof name === 'string' && name.trim() ? 'verified' : 'unknown' }
 }
 

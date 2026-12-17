@@ -1742,12 +1742,12 @@
         "date": "Date",
         "action": {
           "reupload": "Upload the full bill",
-          "fixName": "Tell us who this person is in your family list",
           "fixAddress": "Correct your address, or upload a bill for your home",
           "addDoc": "Add your latest bill",
           "weCheck": "We will check this for you"
         },
         "address": "Address",
+        "otherName": "In another person's name",
         "monthlyBill": "This month's bill"
       },
       "relCheck": {
@@ -5212,7 +5212,7 @@
           "sibling_level_unknown": "Sibling school-vs-tertiary split not captured — the student has been asked to split the count.",
           "device_status_unknown": "Device need unknown — the student has been asked whether they have a laptop/tablet.",
           "transport_cost_unknown": "Transport cost unknown — the student has been asked how they travel and the rough monthly cost.",
-          "utility_holder_unknown": "Utility bill is in another person's name — the student has been asked who they are and the relationship.",
+          "utility_holder_unknown": "Utility bill is in another person's name.",
           "utility_address_mismatch": "Utility-bill address differs from the home address — the student has been asked which is their current home.",
           "father_income_proof_missing": "Father works but no income document on file — the student has been asked to upload his salary slip / EPF.",
           "mother_income_proof_missing": "Mother works but no income document on file — the student has been asked to upload her salary slip / EPF.",
@@ -5647,7 +5647,7 @@
         "reason": {
           "notWaterBill": "Not a water bill.",
           "notElectricityBill": "Not an electricity bill.",
-          "billOtherName": "Bill is in another person's name.",
+          "billOtherName": "In another person's name.",
           "billAddressMismatch": "Address doesn't match the application.",
           "billAddressUnchecked": "Address could not be checked.",
           "billDateAgeing": "Bill is older than 3 months.",

@@ -14,10 +14,11 @@ const BILL_KEYS = ['name', 'address', 'date']
 const SALARY_KEYS = ['name', 'ic_no', 'date']
 const ID = ['name', 'ic_no']
 
-/** [doc type, chip key, reason] for every red the server can send. */
+/** [doc type, chip key, reason] for every red the server can send. A bill's name.unrelated is grey since TD-1458
+ * (its words are GREY_WORDS, checked in redReasonNotes.test.tsx), so it is not listed here. */
 const RED: Record<string, Pair[]> = {
-  water_bill: [['type', NOT('water_bill')], ['type', 'not_document'], ['name', 'unrelated'], ['address', 'mismatch'], ['date', 'stale'], ...CAPPED('water_bill', BILL_KEYS)],
-  electricity_bill: [['type', NOT('electricity_bill')], ['type', 'not_document'], ['name', 'unrelated'], ['address', 'mismatch'], ['date', 'stale'], ...CAPPED('electricity_bill', BILL_KEYS)],
+  water_bill: [['type', NOT('water_bill')], ['type', 'not_document'], ['address', 'mismatch'], ['date', 'stale'], ...CAPPED('water_bill', BILL_KEYS)],
+  electricity_bill: [['type', NOT('electricity_bill')], ['type', 'not_document'], ['address', 'mismatch'], ['date', 'stale'], ...CAPPED('electricity_bill', BILL_KEYS)],
   salary_slip: [['type', NOT('salary_slip')], ['type', 'not_document'], ['name', 'mismatch'], ['name', 'unreadable'], ['name', 'not_found'],
     ['ic_no', 'mismatch'], ['ic_no', 'unreadable'], ['ic_no', 'not_found'], ['date', 'stale'], ['type', 'unapproved'], ['withinLimit', 'over_limit'], ['withinLimit', 'unreadable'], ['withinLimit', 'uncertain'], ...CAPPED('salary_slip', SALARY_KEYS)],
   epf: [['type', NOT('epf')], ['type', 'not_document'], ['name', 'mismatch'], ['name', 'unreadable'], ['name', 'not_found'],

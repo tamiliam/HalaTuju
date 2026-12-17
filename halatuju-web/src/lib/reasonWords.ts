@@ -16,7 +16,6 @@ export const REASON_WORDS: Record<string, string> = {
   'type.not_water_bill': `${R}notWaterBill`,
   'type.not_electricity_bill': `${R}notElectricityBill`,
   'type.suspect': `${R}typeSuspect`,
-  'name.unrelated': `${R}billOtherName`,
   'address.mismatch': `${R}billAddressMismatch`,
   'address.unconfirmed': `${R}billAddressUnchecked`,
   'address.unreadable': `${R}billAddressUnchecked`,
@@ -176,6 +175,13 @@ export const PARENT_IC_REASON_WORDS: Record<string, string> = {
   'relationship.pending': `${R}acadPending`,   // review r1: an amber Relationship chip always has a reason line
 }
 
+/** The few GREY chips that say something, keyed `<chip key>.<served reason>`, in the grey line colour. TD-1458 (owner,
+ *  request #1219, 17 Dec 2026): a bill in another person's name is fine, so its Name chip is grey and neutral and
+ *  says "In another person's name" (the student sees the same words under the same grey chip). */
+export const GREY_WORDS: Record<string, string> = {
+  'name.unrelated': `${R}billOtherName`,
+}
+
 /** Request #90: why a GREEN chip is not a clean match, by served reason (the panel says it inside `noteGreen`). */
 export const NOTE_WORDS: Record<string, string> = {
   close: `${R}acadPartial`,
@@ -276,9 +282,11 @@ export function lastResortWord(reason: string): string {
 }
 
 /** The i18n key of the reason line under a chip, or undefined for none. A red chip always has one. Amber chips use
- *  the tables as before; grey and green chips have no reason line (a green one's note is `NOTE_WORDS`). */
+ *  the tables as before; a grey chip has a line only from `GREY_WORDS`; green chips have none (a green one's note is
+ *  `NOTE_WORDS`). */
 export function reasonKeyFor(docType: string | undefined, key: string, state: string, reason: string | undefined, typeRed?: boolean): string | undefined {
   const why = reason ?? ''
   if (state === 'red') return structuredRedWord(docType, key, why, typeRed) ?? lastResortWord(why)
+  if (state === 'grey') return GREY_WORDS[`${key}.${why}`]
   return state === 'amber' ? reasonWordsFor(docType)[`${key}.${why}`] : undefined
 }

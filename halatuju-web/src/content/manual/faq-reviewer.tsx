@@ -264,7 +264,8 @@ export const REVIEWER_FAQ: QA[] = [
       a: <>A bill shows <strong>Type</strong>, <strong>Name</strong>, <strong>Address</strong> and
         <strong> Date</strong>, then the amount as a plain value. Only a wrong type (the wrong kind of bill) turns the other
         chips red. <strong>Name</strong> is green when the holder is the student or a family member, grey when
-        the bill shows no name, and red when it is in an unrelated person&rsquo;s name.
+        the bill shows no name. A bill in another person&rsquo;s name is fine: the chip is grey and says
+        &ldquo;In another person&rsquo;s name&rdquo;, never red, and the student is not asked about it.
         <strong> Address</strong> is green on a match, red on a mismatch and amber when it could not be
         checked. <strong>Date</strong> is green up to 3 months, amber from 3 to 6 months or when no date shows,
         and red over 6 months. The drawer shows the chips only, with no reason line. Open the bill to see why:

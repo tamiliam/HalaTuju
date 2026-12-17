@@ -339,8 +339,8 @@ export const SURFACES: Surface[] = [
       + 'application renders a third of the screen and would prove nothing about the rest. '
       + 'What to check in DARK: the four verdict facts must stay tellable apart (they are TONES, '
       + 'not categories); the two Save buttons carry the brand, not the info tone; the HOLD badge '
-      + 'is filled while a suspended chip is tinted; "unrelated name" is critical where the generic '
-      + 'vision warning beside it is caution; and the capture chip is a CATEGORY while the Check-2 '
+      + 'is filled while a suspended chip is tinted; "another person\'s name" is neutral grey (TD-1458) where the '
+      + 'generic vision warning beside it is caution; and the capture chip is a CATEGORY while the Check-2 '
       + 'briefing is INFO. Those were F5’s four judgement calls, made without ever seeing them.',
     routes: {
       '/api/v1/admin/scholarship/applications/1/': () => sandboxCockpitApplication,

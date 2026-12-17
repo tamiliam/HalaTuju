@@ -25,10 +25,11 @@ const bill = (o: Record<string, unknown> = {}) => ({
   id: 5, doc_type: 'water_bill', household_member: '', original_filename: 'bill.pdf', storage_path: 'x',
   uploaded_at: '2026-10-30T00:00:00Z', superseded_at: null, download_url: 'https://example.test/bill.pdf', content_type: 'application/pdf',
   chips: [
-    { key: 'name', status: 'not', state: 'red', student_action: 'none', reason: 'unrelated', kind: 'fact' },
+    // TD-1458: a bill in another person's name is a grey, neutral Name chip (the server's `doc_chips._bill_name_status`)
+    { key: 'name', status: 'unknown', state: 'grey', student_action: 'none', reason: 'unrelated', kind: 'fact' },
     { key: 'date', status: 'partial', state: 'amber', student_action: 'none', reason: 'ageing', kind: 'fact' },
     { key: 'amount', status: 'unknown', state: 'grey', student_action: 'none', reason: 'read', kind: 'plain', value: '84.20' },
-  ], chip_pill: 'problem',
+  ], chip_pill: 'check',
   utility_check: { name: 'SAMPLE HOLDER', address: '1 JALAN CONTOH, TAMAN UJIAN', monthly_bill: '84.20', unpaid_balance: '12.00',
     address_status: 'found', current_status: 'ageing', bill_month: 'Aug 2026', reasonable_status: 'reasonable',
     reasonable_detail: 'water_only', outstanding_status: '', name_note: 'unrelated', ...o },
@@ -114,6 +115,19 @@ describe('the Checks panel for a bill', () => {
     const text = container.textContent || ''
     expect(text).toContain('SAMPLE STUDENT · SAMPLE FATHER · SAMPLE GUARDIAN · SAMPLE PARENT')
     expect(text).not.toContain('SAMPLE OLD PARENT')
+  })
+
+  it('TD-1458: a bill in another person\'s name says so in grey, never in red', () => {
+    const { click } = open(bill())
+    const { container } = render(<DocChecksPanel checks={click()!.checks!} />)
+    const name = container.querySelector('[data-check="grey"] [data-check-reason]')
+    expect(name?.textContent).toBe("In another person's name.")
+    expect(name?.className).toContain('text-ground-500')
+    expect(container.querySelector('[data-check="red"]')).toBeNull()
+    const note = container.querySelector('[data-bill-other-name]')
+    expect(note?.textContent).toBe('Bill is in another name: SAMPLE HOLDER')
+    expect(note?.className).toContain('text-ground-500')
+    expect(note?.className).not.toContain('critical')
   })
 
   it('draws nothing of the kind for a document that is not a bill', () => {

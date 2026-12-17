@@ -18,12 +18,12 @@ const t = (key: string) => {
 jest.mock('@/lib/i18n', () => ({ useT: () => ({ t, locale: 'en' }) }))
 
 // The chips the server serves for this bill (`doc_chips_student`, shared parity fixture student_cases).
-const fact = (key: string, state: string, student_action = 'none') => ({
-  key, status: ({ green: 'verified', amber: 'partial', red: 'not' } as Record<string, string>)[state], state,
-  student_action, reason: '', kind: 'fact', label: `scholarship.docs.utilityCheck.${key}`,
+const fact = (key: string, state: string, student_action = 'none', reason = '') => ({
+  key, status: ({ green: 'verified', amber: 'partial', red: 'not', grey: 'unknown' } as Record<string, string>)[state], state,
+  student_action, reason, kind: 'fact', label: `scholarship.docs.utilityCheck.${key}`,
 })
-// name_note 'unrelated' -> Name red (fix_entry); current_status 'ageing' -> Date amber (add_doc).
-const CHIPS = [fact('name', 'red', 'fix_entry'), fact('address', 'green'), fact('date', 'amber', 'add_doc')]
+// name_note 'unrelated' -> Name grey, nothing to do (TD-1458); current_status 'ageing' -> Date amber (add_doc).
+const CHIPS = [fact('name', 'grey', 'none', 'unrelated'), fact('address', 'green'), fact('date', 'amber', 'add_doc')]
 
 const doc = (o: Record<string, unknown> = {}) => ({
   id: 7, doc_type: 'water_bill', chips: CHIPS, chip_pill: 'check',
@@ -44,6 +44,20 @@ describe('the student bill card', () => {
     expect(container.textContent).toContain('1 JALAN CONTOH')
     expect(container.textContent).toContain('84.20')
     expect(container.textContent).not.toContain(' 84.20 ')
+  })
+
+  it('TD-1458: a bill in another person\'s name is a grey Name chip that says so and asks nothing', () => {
+    const { container } = render(<UtilityChecklist doc={doc()} t={t} />)
+    const note = container.querySelector('[data-chip-note]')
+    expect(note?.textContent).toBe("In another person's name")
+    expect(note?.className).toContain('text-ground-500')
+    expect(container.textContent).not.toContain('Tell us who this person is')
+    expect(Array.from(container.querySelectorAll('[data-chip-action]')).map((e) => e.getAttribute('data-chip-action'))).toEqual(['add_doc'])
+  })
+
+  it('a grey Name chip with no name on the bill says nothing', () => {
+    const { container } = render(<UtilityChecklist doc={{ ...doc(), chips: [fact('name', 'grey', 'none', 'no_name')] } as unknown as ApplicantDocument} t={t} />)
+    expect(container.querySelector('[data-chip-note]')).toBeNull()
   })
 
   it('speaks each chip state to a screen reader', () => {

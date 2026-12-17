@@ -94,15 +94,16 @@ function row(label: string, val: string | undefined, right?: ReactNode, below?: 
  *  line on an amber / red one. No per-type rule here. A value the chip itself carries (chip S7: only the
  *  offer's Reporting date) is the one the server chose to show, so it is drawn as served, red Type or not. */
 export function chipRows(chips: DocChipData[], t: (key: string) => string, value: Record<string, string | undefined>,
-  actionKey: (c: DocChipData) => string, prefix = ''): ReactNode[] {
+  actionKey: (c: DocChipData) => string, prefix = '', greyKey?: (c: DocChipData) => string | undefined): ReactNode[] {
   const capped = chips.some((c) => c.key === 'type' && c.state === 'red')
   return chips.filter((c) => c.kind === 'fact').map((c) => {
     const label = t(c.label ?? prefix + c.key)
     const val = c.value !== undefined && c.value !== null ? String(c.value) : c.key === 'type' || capped ? undefined : value[c.key]
+    const grey = c.state === 'grey' && greyKey ? greyKey(c) : undefined
     return <div key={c.key}>{row(label, val,
       <DocChip state={c.state}>{label}</DocChip>, c.student_action !== 'none'
         ? <p className="pb-0.5 text-[11px] text-ground-600" data-chip-action={c.student_action}>{t(actionKey(c))}</p>
-        : null)}</div>
+        : grey ? <p className="pb-0.5 text-[11px] text-ground-500" data-chip-note>{t(grey)}</p> : null)}</div>
   })
 }
 
@@ -129,11 +130,17 @@ export function IncomeProofChecklist({ doc, t }: { doc: ApplicantDocument; t: (k
   )
 }
 
-/** The i18n key for a student action line on a bill chip. */
+/** The i18n key for a student action line on a bill chip. Only the Address asks for a fix: a bill in another
+ *  person's name is fine and asks nothing (owner, request #1219, TD-1458). */
 function billActionKey(c: DocChipData): string {
   const a = c.student_action
-  if (a === 'fix_entry') return `scholarship.docs.utilityCheck.action.${c.key === 'name' ? 'fixName' : 'fixAddress'}`
+  if (a === 'fix_entry') return 'scholarship.docs.utilityCheck.action.fixAddress'
   return `scholarship.docs.utilityCheck.action.${a === 'add_doc' ? 'addDoc' : a === 'we_check' ? 'weCheck' : 'reupload'}`
+}
+
+/** The grey line under a bill chip: only a bill in another person's name says so, neutrally (TD-1458). */
+function billGreyKey(c: DocChipData): string | undefined {
+  return c.key === 'name' && c.reason === 'unrelated' ? 'scholarship.docs.utilityCheck.otherName' : undefined
 }
 
 /** Utility bill checklist (Check-1 Income), chip Sprint 2 (owner 2026-11-28): Type, Name, Address and
@@ -147,7 +154,7 @@ export function UtilityChecklist({ doc, t }: { doc: ApplicantDocument; t: (key: 
   const capped = chips.some((c) => c.key === 'type' && c.state === 'red')
   return (
     <div className="mt-2 rounded-xl border border-ground-100 bg-ground-50/60 px-3 divide-y divide-ground-100">
-      {chipRows(chips, t, { address: chk.address }, billActionKey, 'scholarship.docs.utilityCheck.')}
+      {chipRows(chips, t, { address: chk.address }, billActionKey, 'scholarship.docs.utilityCheck.', billGreyKey)}
       {chk.monthly_bill?.trim() && !capped ? row(t('scholarship.docs.utilityCheck.monthlyBill'), chk.monthly_bill.trim()) : null}
     </div>
   )

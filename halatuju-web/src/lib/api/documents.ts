@@ -258,7 +258,7 @@ export interface UtilityCheck {
   reasonable_detail: 'both' | 'water_only' | 'electricity_only' | ''
   // 'arrears' when unpaid balance exceeds the current charge (hardship signal); '' = hide
   outstanding_status: 'arrears' | ''
-  // 'unrelated' = bill in a name that is neither the student nor any uploaded parent IC
+  // 'unrelated' = name is neither the student nor any uploaded parent IC; fine, grey Name chip, not asked (TD-1458)
   name_note: 'unrelated' | ''
 }
 

@@ -199,9 +199,10 @@ describe('documentFacts', () => {
         { key: 'address', status: 'verified' },
         { key: 'date', status: 'verified' },
       ])
-    // No name on the bill → grey; 'unrelated' → red (even with no name served).
+    // No name on the bill → grey; 'unrelated' → grey too, never red (TD-1458: another person's name is fine).
     expect(facts({}).find((f) => f.key === 'name')?.status).toBe('unknown')
-    expect(facts({ name_note: 'unrelated' }).find((f) => f.key === 'name')?.status).toBe('not')
+    expect(facts({ name_note: 'unrelated' }).find((f) => f.key === 'name')?.status).toBe('unknown')
+    expect(facts({ name: 'SAMPLE HOLDER', name_note: 'unrelated' }).find((f) => f.key === 'name')?.status).toBe('unknown')
     // ONE Date chip: current green, ageing amber, stale red, unknown AMBER.
     const date = (s: string) => facts({ current_status: s as 'current' }).find((f) => f.key === 'date')?.status
     expect([date('current'), date('ageing'), date('stale'), date('unknown')]).toEqual(['verified', 'partial', 'not', 'partial'])

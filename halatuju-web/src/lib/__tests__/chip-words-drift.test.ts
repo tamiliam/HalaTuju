@@ -14,7 +14,7 @@ import * as path from 'path'
 import { API_ROOT } from '@/test/apiSource'
 import {
   REASON_WORDS, INCOME_REASON_WORDS, STR_REASON_WORDS, ACADEMIC_REASON_WORDS, REL_REASON_WORDS, OFFER_REASON_WORDS,
-  IC_REASON_WORDS, PARENT_IC_REASON_WORDS, NOTE_WORDS,
+  IC_REASON_WORDS, PARENT_IC_REASON_WORDS, NOTE_WORDS, GREY_WORDS,
 } from '@/lib/reasonWords'
 
 import en from '@/messages/en.json'
@@ -61,7 +61,7 @@ const ACTION_KEYS: Record<string, string[]> = {
   add_doc: ['scholarship.docs.utilityCheck.action.addDoc', 'scholarship.docs.incomeProofCheck.action.addDoc',
     'scholarship.docs.strCheck.action.salary', 'scholarship.docs.strCheck.action.thisYear',
     'documentsTab.slip.action.addDoc', 'scholarship.docs.offerCheck.action.addDoc'],
-  fix_entry: ['scholarship.docs.utilityCheck.action.fixName', 'scholarship.docs.utilityCheck.action.fixAddress',
+  fix_entry: ['scholarship.docs.utilityCheck.action.fixAddress',
     'scholarship.docs.incomeProofCheck.action.fixName', 'scholarship.docs.incomeProofCheck.action.fixIc',
     'scholarship.docs.relCheck.action.fixEntry', 'documentsTab.slip.action.fixEntry',
     'scholarship.docs.offerCheck.action.fixName', 'scholarship.docs.offerCheck.action.fixIc',
@@ -137,14 +137,14 @@ describe('chip words drift (server catalog vs the web words)', () => {
 
   it('every officer reason word on the web is in en, ms and ta', () => {
     const maps = [REASON_WORDS, INCOME_REASON_WORDS, STR_REASON_WORDS, ACADEMIC_REASON_WORDS, REL_REASON_WORDS, OFFER_REASON_WORDS,
-      IC_REASON_WORDS, PARENT_IC_REASON_WORDS]
+      IC_REASON_WORDS, PARENT_IC_REASON_WORDS, GREY_WORDS]
     const gaps = [...maps, NOTE_WORDS].flatMap((m) => Object.entries(m)).map(([w, k]) => [w, missing(k)] as const).filter(([, m]) => m.length)
     expect(gaps).toEqual([])
   })
 
   it('every reason word the server can serve is mapped on the web, or is a no-line word', () => {
     const mapped = new Set([REASON_WORDS, INCOME_REASON_WORDS, STR_REASON_WORDS, ACADEMIC_REASON_WORDS, REL_REASON_WORDS, OFFER_REASON_WORDS,
-      IC_REASON_WORDS, PARENT_IC_REASON_WORDS]
+      IC_REASON_WORDS, PARENT_IC_REASON_WORDS, GREY_WORDS]
       .flatMap((m) => Object.keys(m).map((k) => k.slice(k.indexOf('.') + 1))))
     const served = allKeys((f) => f.reasons)
     const unmapped = served.filter((w) => !mapped.has(w) && !NO_LINE_WORDS.has(w) && !UNWORDED_BASELINE.has(w))

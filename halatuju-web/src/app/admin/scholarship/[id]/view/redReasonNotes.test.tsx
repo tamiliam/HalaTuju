@@ -145,6 +145,13 @@ describe('other states are left alone', () => {
     expect(reasonKeyFor('results_slip', 'subjects', 'grey', 'unreadable')).toBeUndefined()
     expect(reasonKeyFor('water_bill', 'name', 'red', 'something_new')).toBe('admin.scholarship.docsDrawer.reason.redGeneric')
   })
+  test('TD-1458: the one grey word, a bill in another person\'s name, is neutral and never red', () => {
+    for (const doc of ['water_bill', 'electricity_bill', undefined]) {
+      expect(t(reasonKeyFor(doc, 'name', 'grey', 'unrelated') as string)).toBe("In another person's name.")
+      expect(reasonKeyFor(doc, 'name', 'amber', 'unrelated')).toBeUndefined()
+    }
+    expect(reasonKeyFor('water_bill', 'name', 'grey', 'no_name')).toBeUndefined()
+  })
   test('an amber results mismatch keeps its old word', () => {
     expect(reasonKeyFor('results_slip', 'results', 'amber', 'mismatch')).toBe('admin.scholarship.docsDrawer.reason.acadMismatch')
   })

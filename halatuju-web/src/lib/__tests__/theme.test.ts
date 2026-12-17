@@ -1086,18 +1086,15 @@ describe('the F5 semantic corrections the codemod could not make', () => {
     expect((src.match(/bg-brand-fill /g) ?? []).length).toBeGreaterThanOrEqual(2)
   })
 
-  it('separates "unrelated name" from a generic vision warning', () => {
-    // Both are notes in the same block. `caution-600` is the generic warning; a utility bill in an
-    // unrelated person's name is evidence the document may not belong to this household at all,
-    // and orange used to hold them apart. Sharing a tone would have flattened the distinction the
-    // officer most needs to see.
-    // ⚠ RESPELLED AT F7e, NOT RE-DECIDED. The generic warning moved `caution-600` -> `-700`
-    // because `-600` measured **3.19** on a card; `critical-600` already passed at 4.83 and did
-    // not move. The DISTINCTION — two different tones, so the officer can tell an unrelated name
-    // from a routine warning — is what this pins, and it is unchanged.
-    // Chip Sprint 2: the unrelated-name note moved from the drawer to the opened Checks panel, same tone.
+  it('separates "another person\'s name" from a generic vision warning', () => {
+    // Both are notes in the same block. `caution-700` is the generic warning. A utility bill in
+    // another person's name used to be red (`critical-600`); the owner ruled it fine (request #1219,
+    // TD-1458, 17 Dec 2026), so its note is now neutral grey (`ground-500`), never red. The two
+    // notes still keep different tones.
+    // Chip Sprint 2: the note moved from the drawer to the opened Checks panel.
     const src = cockpit() + ' ' + read('src/components/DocChecksPanel.tsx')
-    expect(src).toMatch(/text-critical-600[^]{0,400}utilityNote\.unrelated/)
+    expect(src).toMatch(/className="text-xs text-ground-500" data-bill-other-name>\{t\(`\$\{P\}utilityNote\.unrelated`/)
+    expect(src).not.toMatch(/critical-\d+"[^\n]{0,80}utilityNote\.unrelated/)
     expect(src).toMatch(/data-ai-notes[^]{0,400}text-caution-700/)   // TD-817: the warnings moved to the Checks panel
   })
 
