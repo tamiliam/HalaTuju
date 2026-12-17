@@ -13100,6 +13100,8 @@ Owner ruling the same day (`docs/decisions.md`, commit 46bb69f35): "confirm it a
 
 **Part 1 done (batch 84, salary_doc 1.6.0 to 1.7.0).** The salary-slot schema and prompt are now their own constants (`SALARY_SLIP_SCHEMA`, `SALARY_SLIP_HINT` in `vision/schemas.py`), pinned in the `salary_doc` model. On a declaration, akuan or confirmation form, `name` and `nric` are the person who signs; `name` is left empty when the signer's name is not printed. A new `signed_date` field holds the signing date; `identity_checks.student_income_proof_check` passes it on as the point `signedDate`, and the card-points Date chip (`doc_chips_income.v11_income_proof_rows`) reads `period` first and falls back to `signedDate`. Normal payslips are read as before. This partly closes TD-1216, for the payslip slot only (the support-letter read still has no issue date). The officer and student display Date chips and engine freshness still read `period` only.
 
+**Verdict engine bumped (batch 84).** `VERDICT_ENGINE_VERSION` 2026-12-16.4 to 2026-12-17.1, logged in `model_versions/verdict_engine.json`: a new read of a form with a signing date and no period gets a dated Date chip (weight 1 in card points), so a band can move.
+
 **Part 2 waits for the owner.** Name shown grey ("not printed") when the signer's name is not on the form, and IC takes Name's weight in `card_points_income.effective_weights`. Not built.
 
 **After live.** The affected case needs a paid re-read under salary_doc 1.7.0. That needs the owner's yes; it was not run.

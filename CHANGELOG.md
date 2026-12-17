@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### Batch 84 (2026-12-17, branch td/batch-84, not live)
 
 - fix: TD-1457 Part 1 (salary_doc 1.6.0 to 1.7.0): on a parent declaration form in the payslip slot the reader now takes the name and IC of the person who signs, never the student named in the body; the name is left empty when it is not printed. A new signed_date field (the form's Tarikh) dates the card-points Date chip when there is no pay period. Normal payslips are unchanged. Tests in test_td1457_declaration_signer.py. Part 2 (Name not shown, IC takes its weight) waits for the owner.
+- Verdict engine 2026-12-16.4 to 2026-12-17.1 (TD-1457 Part 1): the Date chip on a form with a signing date and no pay period is now dated by that date, and the Date chip carries weight 1 in card points, so a card's band can move. Note in model_versions/verdict_engine.json. No stored read changes.
 
 ### fix: an old case's held pension counts as income (2026-12-16, branch fix/td-1174-pension-income, not live; api)
 
